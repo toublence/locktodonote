@@ -22,7 +22,10 @@ final class PurchaseService: ObservableObject, EntitlementProviding {
     private var updatesTask: Task<Void, Never>?
     var onEntitlementChanged: ((Entitlement, StoreKit.Transaction?) -> Void)?
 
-    var isPro: Bool { entitlement.isPro }
+    /// Pro features are open: bought, or inside the starter trial. Gates use this.
+    var isPro: Bool { entitlement.isPro || entitlement.starterTrialActive }
+    /// Actually paid. Ads and purchase analytics use this, not the trial.
+    var hasPurchasedPro: Bool { entitlement.isPro }
 
     init(store: AppGroupStore = AppGroupStore()) {
         let defaults = store.defaults
@@ -31,7 +34,9 @@ final class PurchaseService: ObservableObject, EntitlementProviding {
             cachedJSON: defaults?.string(forKey: FlutterPreferenceKeys.purchaseState)
         )
         cached.temporaryTrialActive = Self.isTrialActive(defaults: defaults)
+        cached.starterTrialActive = Self.isStarterTrialActive(defaults: defaults)
         self.entitlement = cached
+        startStarterTrialIfNeeded()
 
         // A purchase can complete while the app is backgrounded, or an
         // interrupted one can resume; without this listener it would never be
@@ -89,6 +94,7 @@ final class PurchaseService: ObservableObject, EntitlementProviding {
             source: "storekit2_verified"
         )
         updated.temporaryTrialActive = Self.isTrialActive(defaults: defaults)
+        updated.starterTrialActive = Self.isStarterTrialActive(defaults: defaults)
         entitlement = updated
 
         if updated.isPro, let json = updated.cachedJSON {
@@ -265,6 +271,7 @@ final class PurchaseService: ObservableObject, EntitlementProviding {
 
     func refreshTrialState() {
         entitlement.temporaryTrialActive = Self.isTrialActive(defaults: defaults)
+        entitlement.starterTrialActive = Self.isStarterTrialActive(defaults: defaults)
     }
 
     private static func isTrialActive(defaults: UserDefaults?) -> Bool {
@@ -277,6 +284,46 @@ final class PurchaseService: ObservableObject, EntitlementProviding {
         // Pre-expiry-date builds stored only the day the trial was taken.
         let legacyDay = defaults.string(forKey: FlutterPreferenceKeys.legacyTemporaryProDay)
         return legacyDay == FlutterDate.dateKey(Date())
+    }
+
+    // MARK: - Starter trial: every Pro feature for the first days
+
+    static let starterTrialDays = 7
+    nonisolated private static let starterTrialExpiresKey = "locktodonote.starter_pro_trial.expires_at.v2"
+
+    var starterTrialExpiresAt: Date? {
+        FlutterDate.parse(defaults?.string(forKey: Self.starterTrialExpiresKey))
+    }
+
+    /// Everyone who has not bought Pro gets it once, from the first launch of
+    /// a build with the trial (new installs and existing free users alike).
+    func startStarterTrialIfNeeded() {
+        guard !entitlement.isPro, starterTrialExpiresAt == nil else { return }
+        let expiry = Date().addingTimeInterval(TimeInterval(Self.starterTrialDays) * 24 * 60 * 60)
+        defaults?.set(FlutterDate.utcString(from: expiry), forKey: Self.starterTrialExpiresKey)
+        entitlement.starterTrialActive = true
+    }
+
+    /// The trial ran out and nothing was bought.
+    var starterTrialEnded: Bool {
+        guard !entitlement.isPro, let end = starterTrialExpiresAt else { return false }
+        return end <= Date()
+    }
+
+    /// Time left on whichever free preview is running, for the banner.
+    var trialTimeRemaining: TimeInterval? {
+        guard !entitlement.isPro else { return nil }
+        let ends = [
+            starterTrialExpiresAt,
+            FlutterDate.parse(defaults?.string(forKey: FlutterPreferenceKeys.temporaryProTrialExpiresAt)),
+        ].compactMap { $0 }.filter { $0 > Date() }
+        return ends.max()?.timeIntervalSinceNow
+    }
+
+    nonisolated static func isStarterTrialActive(defaults: UserDefaults?) -> Bool {
+        guard let stored = defaults?.string(forKey: starterTrialExpiresKey),
+              let expiry = FlutterDate.parse(stored) else { return false }
+        return expiry > Date()
     }
 
     func canUse(_ feature: ProFeature) -> Bool {

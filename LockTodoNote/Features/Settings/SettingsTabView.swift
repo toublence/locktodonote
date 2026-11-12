@@ -189,7 +189,7 @@ struct SettingsTabView: View {
     @ViewBuilder
     private var proSection: some View {
         Section {
-            if purchases.isPro {
+            if purchases.hasPurchasedPro {
                 LabeledContent {
                     Text(planName)
                         .foregroundStyle(palette.textSecondary)
@@ -236,7 +236,12 @@ struct SettingsTabView: View {
                         Spacer(minLength: 0)
                     }
                 }
-                if purchases.entitlement.temporaryTrialActive {
+                if purchases.entitlement.starterTrialActive {
+                    Label(bilingualString(korean: "Pro 무료 체험 중 (설치 후 7일)", english: "Pro free trial (first 7 days)"),
+                          systemImage: "gift")
+                        .font(.caption)
+                        .foregroundStyle(palette.accent)
+                } else if purchases.entitlement.temporaryTrialActive {
                     Label(
                         appString(localized: "settings.trialActive",
                             defaultValue: "Pro templates unlocked for 24 hours"

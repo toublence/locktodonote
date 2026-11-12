@@ -75,7 +75,7 @@ public struct LockScreenSettings: Codable, Hashable, Sendable {
     public func resolveShortcutTarget() -> ShortcutInsertPriority {
         switch template {
         case .dateMemo, .imageMemo, .ddayMemo: .memo
-        case .dateTodo, .imageTodo: .todo
+        case .dateTodo, .imageTodo, .photoQuickActions: .todo
         case .calendarItems, .memoTodo: shortcutInsertPriority
         }
     }
@@ -97,7 +97,7 @@ public struct LockScreenSettings: Codable, Hashable, Sendable {
         switch template {
         case .memoTodo, .dateMemo, .imageMemo: return true
         case .calendarItems: return selectedContentSection == .memo
-        case .dateTodo, .imageTodo, .ddayMemo: return false
+        case .dateTodo, .imageTodo, .ddayMemo, .photoQuickActions: return false
         }
     }
 

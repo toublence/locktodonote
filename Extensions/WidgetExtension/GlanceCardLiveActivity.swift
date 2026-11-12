@@ -13,11 +13,16 @@ struct GlanceCardLiveActivity: Widget {
         state: context.state,
         isStale: activityIsStale(context)
       )
-        .activityBackgroundTint(Color.black.opacity(0.78))
+        // Photo Quick Actions lets the wallpaper show through, like the photos
+        // are sitting on the Lock Screen; every other template is unchanged.
+        .activityBackgroundTint(Color.black.opacity(isPhotoQuickActionsLayout(context.state) ? 0.22 : 0.78))
         .activitySystemActionForegroundColor(.white)
     } dynamicIsland: { context in
       DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
+          if isPhotoQuickActionsLayout(context.state) {
+            PhotoQuickIslandLeading(state: context.state)
+          } else {
           VStack(alignment: .leading, spacing: 2) {
             Text(localized("calendar"))
               .font(.caption2)
@@ -28,8 +33,12 @@ struct GlanceCardLiveActivity: Widget {
               .lineLimit(1)
               .truncationMode(.tail)
           }
+          }
         }
         DynamicIslandExpandedRegion(.trailing) {
+          if isPhotoQuickActionsLayout(context.state) {
+            PhotoQuickIslandTrailing(state: context.state)
+          } else {
           VStack(alignment: .trailing, spacing: 2) {
             Text(compactLabel(for: context.state))
               .font(.caption2)
@@ -41,8 +50,12 @@ struct GlanceCardLiveActivity: Widget {
               .truncationMode(.tail)
               .minimumScaleFactor(0.8)
           }
+          }
         }
         DynamicIslandExpandedRegion(.bottom) {
+          if isPhotoQuickActionsLayout(context.state) {
+            PhotoQuickIslandBottom(state: context.state)
+          } else {
           VStack(alignment: .leading, spacing: 2) {
             Text(todoSummary(for: context.state))
               .font(.caption)
@@ -85,15 +98,28 @@ struct GlanceCardLiveActivity: Widget {
               }
             }
           }
+          }
         }
       } compactLeading: {
-        Image(systemName: dynamicIslandSymbol(for: context.state))
+        if isPhotoQuickActionsLayout(context.state) {
+          PhotoQuickIslandCompactLeading(state: context.state)
+        } else {
+          Image(systemName: dynamicIslandSymbol(for: context.state))
+        }
       } compactTrailing: {
-        Text(dynamicIslandCountText(for: context.state))
-          .font(.caption2.bold())
+        if isPhotoQuickActionsLayout(context.state) {
+          PhotoQuickIslandCompactTrailing(state: context.state)
+        } else {
+          Text(dynamicIslandCountText(for: context.state))
+            .font(.caption2.bold())
+        }
       } minimal: {
-        Text(dynamicIslandMinimalText(for: context.state))
-          .font(.caption2.bold())
+        if isPhotoQuickActionsLayout(context.state) {
+          PhotoQuickIslandMinimal(state: context.state)
+        } else {
+          Text(dynamicIslandMinimalText(for: context.state))
+            .font(.caption2.bold())
+        }
       }
     }
   }
@@ -184,6 +210,8 @@ private struct GlanceDashboardActivityView: View {
         leading: ImageColumn(state: state),
         trailing: DdayTextColumn(state: state, showsDdayText: true)
       )
+    case "photoQuickActions":
+      PhotoQuickActionsLayout(state: state)
     default:
       CalendarItemsLayout(state: state)
     }
@@ -293,12 +321,14 @@ private struct MemoTodoSectionView: View {
     if selectedSection == "memo", showsMemoAction(for: state) {
       CompactIconActionLink(
         title: localized("addMemo"),
-        url: "glancecard://quick-memo?source=live_activity"
+        url: "glancecard://quick-memo?source=live_activity",
+        quickAddTarget: .memo
       )
     } else if selectedSection == "todo", showsTodoAction(for: state) {
       CompactIconActionLink(
         title: localized("addTodo"),
-        url: "glancecard://quick-todo?source=live_activity"
+        url: "glancecard://quick-todo?source=live_activity",
+        quickAddTarget: .todo
       )
     }
   }
@@ -400,25 +430,43 @@ private struct ContentSectionLabel: View {
 private struct CompactIconActionLink: View {
   let title: String
   let url: String
+  /// On iOS 26+ the system shows its own text prompt over the Lock Screen,
+  /// so the item is added without opening the app. Earlier versions keep
+  /// the deep link into the in-app sheet.
+  var quickAddTarget: QuickAddTarget? = nil
 
   @ViewBuilder
   var body: some View {
     if #available(iOSApplicationExtension 26.0, *) {
-      linkLabel
+      action
         .glassEffect(.regular.interactive(), in: Circle())
     } else {
-      linkLabel
+      action
         .background(Color.white.opacity(0.16), in: Circle())
     }
   }
 
-  private var linkLabel: some View {
-    Link(destination: URL(string: url)!) {
-      Image(systemName: "plus")
-        .font(.system(size: 11, weight: .bold))
-        .frame(width: 28, height: 28)
+  @ViewBuilder
+  private var action: some View {
+    if #available(iOSApplicationExtension 26.0, *), let quickAddTarget {
+      Button(intent: AddToLockTodoNoteIntent(target: quickAddTarget, source: "live_activity")) {
+        plusIcon
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel(title)
+    } else {
+      Link(destination: URL(string: url)!) {
+        plusIcon
+      }
+      .accessibilityLabel(title)
     }
-    .accessibilityLabel(title)
+  }
+
+  private var plusIcon: some View {
+    Image(systemName: "plus")
+      .font(.system(size: 11, weight: .bold))
+      .frame(width: 28, height: 28)
+      .contentShape(Circle())
   }
 }
 

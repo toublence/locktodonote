@@ -456,6 +456,12 @@ final class AnalyticsService: ObservableObject {
 
     func ddaySet() { log("dday_set", ["source": "app", "result": "success"]) }
 
+    func photoQuickActionsSaved(buttonCount: Int, timerCount: Int) {
+        log("photo_quick_actions_saved", [
+            "source": "app", "result": "success", "button_count": buttonCount, "timer_count": timerCount,
+        ])
+    }
+
     func openedApp(from source: String) {
         log(source == "widget" ? "widget_opened" : "lockscreen_open_app", [
             "source": source, "result": "success",

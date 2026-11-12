@@ -11,7 +11,6 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var selectedDestination: PrimaryDestination = .today
-    @State private var isKeyboardVisible = false
 
     var body: some View {
         let palette = themeStore.palette(for: colorScheme)
@@ -22,7 +21,7 @@ struct RootView: View {
             .preferredColorScheme(themeStore.mode.colorScheme)
             #if DEBUG
             .overlay(alignment: .bottomLeading) {
-                if DeviceQASupport.isEnabled { DeviceQADiagnosticsView() }
+                if DeviceQASupport.isEnabled, !ProcessInfo.processInfo.arguments.contains("-store-shot-seed") { DeviceQADiagnosticsView() }
             }
             #endif
             .tint(palette.accent)
@@ -105,9 +104,7 @@ struct RootView: View {
                 guard phase == .active else {
                     return
                 }
-                if !environment.needsOnboarding {
-                    Task { await prepareAdvertisingIfPossible() }
-                }
+                Task { await prepareAdvertisingIfPossible() }
                 // Returning from an external capture or completion is a core
                 // interaction, not an opportunity for an automatic review prompt.
             }
@@ -117,13 +114,7 @@ struct RootView: View {
                 }
                     .environment(\.palette, palette)
             }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-                isKeyboardVisible = true
-            }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-                isKeyboardVisible = false
-            }
-            .task(id: "\(ads.eligibilityRevision)_\(advertisingIsBlocked)") {
+            .task(id: ads.eligibilityRevision) {
                 await prepareAdvertisingIfPossible()
             }
     }
@@ -154,22 +145,9 @@ struct RootView: View {
         }
     }
 
-    private var advertisingIsBlocked: Bool {
-        environment.needsOnboarding
-            || environment.quickAddRequest != nil
-            || environment.paywallRequest != nil
-            || environment.memoEditorRequest != nil
-            || environment.isProInfoPresented
-            || environment.showReminderSuggestion
-            || environment.showShortcutLimitPrompt
-            || environment.purchases.isPurchasing
-            || isKeyboardVisible
-    }
-
     @MainActor
     private func prepareAdvertisingIfPossible() async {
-        guard scenePhase == .active, !advertisingIsBlocked,
-              !UIApplication.shared.hasActiveTextInput else { return }
+        guard scenePhase == .active else { return }
         await ads.prepareIfNeeded()
     }
 }
@@ -179,25 +157,4 @@ enum QuickAddMode: String, Identifiable {
     case memo
 
     var id: String { rawValue }
-}
-
-private extension UIApplication {
-    var hasActiveTextInput: Bool {
-        connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows)
-            .contains { window in
-                window.findFirstResponder() != nil
-            }
-    }
-}
-
-private extension UIView {
-    func findFirstResponder() -> UIView? {
-        if isFirstResponder { return self }
-        for child in subviews {
-            if let responder = child.findFirstResponder() { return responder }
-        }
-        return nil
-    }
 }

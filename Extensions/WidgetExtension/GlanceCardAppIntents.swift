@@ -53,6 +53,15 @@ struct AddToLockTodoNoteIntent: LiveActivityIntent {
     @Parameter(title: "Source", default: "unknown")
     var source: String
 
+    init() {}
+
+    /// Lock Screen `+` buttons pass the section the person is looking at, so
+    /// only the text prompt remains.
+    init(target: QuickAddTarget, source: String) {
+        self.target = target
+        self.source = source
+    }
+
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
         let store = AppGroupStore()
         guard let defaults = store.defaults else {
@@ -746,8 +755,8 @@ enum ShortcutSupport {
             dDayToday: localized("today"),
             dPlusPrefix: "D+",
             timePassed: localized("timePassed", defaultValue: "Time passed"),
-            hoursMinutesRemaining: localized("remaining", defaultValue: "left"),
-            remainingTasks: localized("remaining", defaultValue: "Remaining")
+            hoursMinutesRemaining: localized("countdown.remaining", defaultValue: "left"),
+            remainingTasks: localized("todo.remaining", defaultValue: "Remaining")
         )
         let entitlement = Entitlement(cachedJSON: defaults?.string(forKey: FlutterPreferenceKeys.purchaseState))
         let isPro = entitlement.isPro && (entitlement.expirationDate.map { $0 > now } ?? true)

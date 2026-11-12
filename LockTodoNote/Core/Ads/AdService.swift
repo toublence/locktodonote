@@ -6,9 +6,8 @@ import UserMessagingPlatform
 import AppTrackingTransparency
 @preconcurrency import FBAudienceNetwork
 
-/// Owns the app's only ad: an app open ad shown when the app launches or comes
-/// back from the background, at most once per `AdPolicy.appOpenCooldown`, and
-/// never to Pro users.
+/// Owns the app's only ad: an app open ad shown to every free user each time
+/// the app launches or comes back from the background, and never to Pro users.
 ///
 /// One ad is kept preloaded so a return to the app shows it at once. When none
 /// is ready, the launch cover holds the app back for up to
@@ -30,8 +29,6 @@ final class AdService: NSObject, ObservableObject {
 
     private let analytics: AnalyticsService
     private let cover = AppOpenAdCover()
-    /// Moments an ad must never cover, such as onboarding or a purchase sheet.
-    private var isPresentationBlocked: @MainActor () -> Bool = { false }
     private var didUpdateConsent = false
     private var didStartSDK = false
     private var isPro: Bool
@@ -48,7 +45,6 @@ final class AdService: NSObject, ObservableObject {
     private var attemptID = 0
     /// A cold launch is an app open too.
     private var isAppOpenPending = true
-    private static let lastShownKey = "locktodonote.ads.appOpen.lastShownAt"
 
     /// `cachedIsPro` is the last verified entitlement, so a Pro user never sees
     /// the launch cover. Presenting still waits for StoreKit's answer.
@@ -56,15 +52,11 @@ final class AdService: NSObject, ObservableObject {
         self.analytics = analytics
         isPro = cachedIsPro
         super.init()
-        // Preserve access to an existing privacy choice even while app-open
-        // presentation is disabled. This does not request consent or load ads.
+        // Preserve access to an existing privacy choice. This does not request
+        // consent or load ads.
         requiresPrivacyOptions = ConsentInformation.shared.privacyOptionsRequirementStatus == .required
-        #if DEBUG
-        // Device QA relaunches back to back and must see the ad every time.
-        if ProcessInfo.processInfo.arguments.contains("-device-qa-ads") {
-            UserDefaults.standard.removeObject(forKey: Self.lastShownKey)
-        }
-        #endif
+        // The cold launch ad is due before any deep link gets routed.
+        isAppOpenInProgress = isAppOpenDue
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(appWillEnterForeground),
                            name: UIApplication.willEnterForegroundNotification, object: nil)
@@ -72,13 +64,6 @@ final class AdService: NSObject, ObservableObject {
                            name: UIApplication.didBecomeActiveNotification, object: nil)
         center.addObserver(self, selector: #selector(appDidEnterBackground),
                            name: UIApplication.didEnterBackgroundNotification, object: nil)
-    }
-
-    /// Called once the app knows whether onboarding is showing. A due cold
-    /// launch is marked in progress now, before any deep link gets routed.
-    func configure(isPresentationBlocked: @escaping @MainActor () -> Bool) {
-        self.isPresentationBlocked = isPresentationBlocked
-        if isAppOpenPending, isAppOpenDue { isAppOpenInProgress = true }
     }
 
     func updateEntitlement(isPro: Bool, resolved: Bool) {
@@ -91,7 +76,7 @@ final class AdService: NSObject, ObservableObject {
         let eligible = AdPolicy.isEnabled && entitlementResolved && !isPro
         if isPro {
             discardAppOpenAd()
-            isAppOpenPending = false
+            if entitlementResolved { isAppOpenPending = false }
             cancelAppOpenAttempt()
         }
         guard eligible != isEligible else { return }
@@ -99,6 +84,9 @@ final class AdService: NSObject, ObservableObject {
         isReady = eligible && didStartSDK && ConsentInformation.shared.canRequestAds
         eligibilityRevision += 1
         loadAppOpenAdIfNeeded()
+        // A launch held back by a remembered Pro answer still gets its ad
+        // once StoreKit says the subscription has lapsed.
+        if eligible { beginAppOpenIfDue() }
     }
 
     // MARK: - App open opportunities
@@ -124,18 +112,16 @@ final class AdService: NSObject, ObservableObject {
         cancelAppOpenAttempt()
     }
 
+    /// The only rule: every app open of a free user is due.
     private var isAppOpenDue: Bool {
-        guard AdPolicy.isEnabled, !isPro, !isPresentationBlocked() else { return false }
-        guard let last = UserDefaults.standard.object(forKey: Self.lastShownKey) as? Date else { return true }
-        let elapsed = Date().timeIntervalSince(last)
-        // A clock set backwards must not hold ads back indefinitely.
-        return elapsed >= AdPolicy.appOpenCooldown || elapsed < 0
+        AdPolicy.isEnabled && !isPro
     }
 
     private func beginAppOpenIfDue() {
         guard isAppOpenPending, presentedAd == nil, attemptTask == nil else { return }
         guard isAppOpenDue else {
-            isAppOpenPending = false
+            // Keep the opportunity while a remembered Pro answer awaits StoreKit.
+            if entitlementResolved || !AdPolicy.isEnabled { isAppOpenPending = false }
             isAppOpenInProgress = false
             return
         }
@@ -401,7 +387,6 @@ final class AdService: NSObject, ObservableObject {
 
 extension AdService: FullScreenContentDelegate {
     func adDidRecordImpression(_ ad: FullScreenPresentingAd) {
-        UserDefaults.standard.set(Date(), forKey: Self.lastShownKey)
         record("ad_impression_observed")
     }
 
@@ -421,8 +406,6 @@ extension AdService: FullScreenContentDelegate {
     func adDidDismissFullScreenContent(_ ad: FullScreenPresentingAd) {
         guard ad === presentedAd else { return }
         presentedAd = nil
-        // The cooldown runs from when the user got the app back.
-        UserDefaults.standard.set(Date(), forKey: Self.lastShownKey)
         finishAppOpen()
         loadAppOpenAdIfNeeded()
     }

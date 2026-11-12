@@ -13,7 +13,7 @@ enum PrimaryDestination: String, CaseIterable, Hashable, Identifiable {
         switch self {
         case .today: appString(localized: "navigation.today", defaultValue: "Today")
         case .calendar: appString(localized: "navigation.calendar", defaultValue: "Calendar")
-        case .automation: bilingualString(korean: "자동화", english: "Automations")
+        case .automation: appString(localized: "navigation.automation", defaultValue: "Automations")
         case .settings: appString(localized: "navigation.settings", defaultValue: "Settings")
         }
     }
@@ -92,7 +92,7 @@ private struct TopControlLayer: View {
                             .frame(width: 32, height: 32)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(bilingualString(korean: "뒤로", english: "Back"))
+                    .accessibilityLabel(appString(localized: "common.back", defaultValue: "Back"))
                 } else {
                     Color.clear
                 }

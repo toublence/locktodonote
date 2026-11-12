@@ -64,6 +64,8 @@ public enum LockScreenTemplate: String, Codable, Hashable, Sendable, CaseIterabl
     case imageMemo
     case imageTodo
     case ddayMemo
+    /// Circular photo buttons that complete a todo or run a timer.
+    case photoQuickActions
 
     public static let `default` = LockScreenTemplate.calendarItems
 
@@ -81,7 +83,7 @@ public enum LockScreenTemplate: String, Codable, Hashable, Sendable, CaseIterabl
 
     public var usesTodo: Bool {
         switch self {
-        case .calendarItems, .memoTodo, .dateTodo, .imageTodo: true
+        case .calendarItems, .memoTodo, .dateTodo, .imageTodo, .photoQuickActions: true
         case .dateMemo, .imageMemo, .ddayMemo: false
         }
     }
@@ -89,7 +91,7 @@ public enum LockScreenTemplate: String, Codable, Hashable, Sendable, CaseIterabl
     public var usesMemo: Bool {
         switch self {
         case .calendarItems, .memoTodo, .dateMemo, .imageMemo: true
-        case .dateTodo, .imageTodo, .ddayMemo: false
+        case .dateTodo, .imageTodo, .ddayMemo, .photoQuickActions: false
         }
     }
 
@@ -124,6 +126,7 @@ public enum LockScreenTemplate: String, Codable, Hashable, Sendable, CaseIterabl
         case .imageMemo: .imageMemoTemplate
         case .imageTodo: .imageTodoTemplate
         case .ddayMemo: .ddayMemoTemplate
+        case .photoQuickActions: .photoQuickActionsTemplate
         case .calendarItems: nil
         }
     }
@@ -146,6 +149,7 @@ public enum ProFeature: String, Hashable, Sendable, CaseIterable {
     case imageMemoTemplate
     case imageTodoTemplate
     case ddayMemoTemplate
+    case photoQuickActionsTemplate
     case themes
     case unlimitedShortcuts
     case cardCustomization
@@ -154,7 +158,8 @@ public enum ProFeature: String, Hashable, Sendable, CaseIterable {
     /// The 24-hour trial unlocks templates only — never themes or customization.
     public var unlockedByTemporaryTrial: Bool {
         switch self {
-        case .memoTodoTemplate, .dateTemplate, .imageMemoTemplate, .imageTodoTemplate, .ddayMemoTemplate:
+        case .memoTodoTemplate, .dateTemplate, .imageMemoTemplate, .imageTodoTemplate, .ddayMemoTemplate,
+             .photoQuickActionsTemplate:
             true
         case .themes, .unlimitedShortcuts, .cardCustomization, .displayStyle:
             false

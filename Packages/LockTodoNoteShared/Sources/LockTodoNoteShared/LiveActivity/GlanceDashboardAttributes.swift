@@ -62,6 +62,9 @@ public struct DashboardActivityState: Codable, Hashable, Sendable {
         public var ddayText: String?
         public var ddayMemo: String?
         public var privacyMode: String?
+        /// Only set for the Photo Quick Actions template. Optional so activities
+        /// encoded by earlier builds still decode (missing key → nil).
+        public var photoQuickActions: PhotoQuickActionsActivityState?
         public var updatedAt: Double
 
         public init(
@@ -98,6 +101,7 @@ public struct DashboardActivityState: Codable, Hashable, Sendable {
             ddayText: String? = nil,
             ddayMemo: String? = nil,
             privacyMode: String? = nil,
+            photoQuickActions: PhotoQuickActionsActivityState? = nil,
             updatedAt: Double = Date().timeIntervalSince1970
         ) {
             self.calendarTitle = calendarTitle
@@ -133,6 +137,7 @@ public struct DashboardActivityState: Codable, Hashable, Sendable {
             self.ddayText = ddayText
             self.ddayMemo = ddayMemo
             self.privacyMode = privacyMode
+            self.photoQuickActions = photoQuickActions
             self.updatedAt = updatedAt
         }
 }
@@ -251,5 +256,10 @@ extension DashboardActivityState {
             privacyMode: snapshot.privacyMode,
             updatedAt: snapshot.updatedAt.timeIntervalSince1970
         )
+        // Read fresh from the App Group on every build so the app, the intents
+        // and a restarted activity all show the same completion/timer state.
+        if snapshot.lockScreenLayout == LockScreenTemplate.photoQuickActions.rawValue {
+            photoQuickActions = PhotoQuickActionStore().activityState()
+        }
     }
 }

@@ -55,6 +55,9 @@ public struct Entitlement: Equatable, Sendable {
     /// One-time 24-hour preview. Unlocks Pro templates but not themes,
     /// customization, or unlimited Shortcuts.
     public var temporaryTrialActive: Bool
+    /// The first days after install: every Pro feature, once. When it ends
+    /// only the free features remain.
+    public var starterTrialActive: Bool = false
 
     public static let none = Entitlement(
         isPro: false,
@@ -86,7 +89,7 @@ public struct Entitlement: Equatable, Sendable {
     }
 
     public func canUse(_ feature: ProFeature) -> Bool {
-        if isPro { return true }
+        if isPro || starterTrialActive { return true }
         if temporaryTrialActive { return feature.unlockedByTemporaryTrial }
         return false
     }

@@ -37,7 +37,10 @@ final class SmartLockScreenService {
     }
 
     private static func entitlement(_ store: AppGroupStore) -> Entitlement {
-        Entitlement(cachedJSON: store.defaults?.string(forKey: FlutterPreferenceKeys.purchaseState))
+        var access = Entitlement(cachedJSON: store.defaults?.string(forKey: FlutterPreferenceKeys.purchaseState))
+        // The starter trial opens automation too, also in the background.
+        access.starterTrialActive = PurchaseService.isStarterTrialActive(defaults: store.defaults)
+        return access
     }
 
     /// Midnight refresh also applies to free users without Smart Lock Screen rules.
@@ -45,7 +48,7 @@ final class SmartLockScreenService {
         var next = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now))
             ?? now.addingTimeInterval(24 * 60 * 60)
         let access = entitlement(store)
-        if access.isPro, let schedule = try? SmartLockScreenSchedule.load(store: store), schedule.isEnabled,
+        if (access.isPro || access.starterTrialActive), let schedule = try? SmartLockScreenSchedule.load(store: store), schedule.isEnabled,
            let boundary = schedule.transitionDates(after: now, days: 8).first { next = min(next, boundary) }
         if let expiry = access.expirationDate, expiry > now { next = min(next, expiry) }
         return next
@@ -64,7 +67,7 @@ final class SmartLockScreenService {
         defer { scheduleBackground(store: store) }
         let cards = CardStore(repository: CardRepository(store: store))
         guard cards.load() != nil else { return }
-        let pro = entitlement(store).isPro
+        let pro = entitlement(store).isPro || entitlement(store).starterTrialActive
         let defaults = store.defaults
         let now = Date()
         let resolved = SmartLockScreenSchedule.resolve(

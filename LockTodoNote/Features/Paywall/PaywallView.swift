@@ -133,6 +133,16 @@ struct PaywallView: View {
     }
 
     private var purchaseContext: (title: String, detail: String, icon: String) {
+        if source == "starter_trial_ended" {
+            return (
+                bilingualString(korean: "무료 체험이 끝났어요", english: "Your free trial has ended"),
+                bilingualString(
+                    korean: "지금은 달력 템플릿만 쓸 수 있어요. 포토·이미지·D-Day 템플릿과 테마, 단축어 무제한을 계속 쓰려면 Pro로 업그레이드하세요.",
+                    english: "Only the Calendar template is available now. Upgrade to keep Photo, Image and D-Day templates, themes and unlimited Shortcuts."
+                ),
+                "sparkles"
+            )
+        }
         if source == "smart_lock_screen" {
             return (
                 bilingualString(korean: "시간에 맞춰 잠금화면을 전환하세요", english: "Let your Lock Screen follow your day"),
@@ -181,6 +191,16 @@ struct PaywallView: View {
                 "bolt"
             )
         }
+        if preview?.template == .photoQuickActions || source.hasPrefix("photo_") {
+            return (
+                bilingualString(korean: "잠금화면에서 사진만 누르면 기록 끝", english: "Tap a photo on your Lock Screen to log it"),
+                bilingualString(
+                    korean: "포토 퀵 액션: 누르면 기록, 타이머, 하루 목표, 시간 지나면 알림까지 앱을 열지 않고 사용하세요.",
+                    english: "Photo Quick Actions: log, time, daily goals and reminders — without opening the app."
+                ),
+                "person.crop.circle.badge.checkmark"
+            )
+        }
         if let template = preview?.template {
             if template.usesImage {
                 return (
@@ -212,6 +232,16 @@ struct PaywallView: View {
                 title: purchaseContext.title,
                 detail: purchaseContext.detail
             )
+            if purchaseContext.icon != "person.crop.circle.badge.checkmark" {
+                BenefitRow(
+                    icon: "person.crop.circle.badge.checkmark",
+                    title: bilingualString(korean: "포토 퀵 액션", english: "Photo Quick Actions"),
+                    detail: bilingualString(
+                        korean: "잠금화면 사진을 눌러 기록·타이머·하루 목표·알림",
+                        english: "Tap Lock Screen photos to log, time, track goals and get reminders"
+                    )
+                )
+            }
             BenefitRow(
                 icon: "rectangle.stack",
                 title: bilingualString(korean: "여러 잠금화면 구성 저장", english: "Multiple saved layouts"),
@@ -427,7 +457,7 @@ struct PaywallView: View {
         )
         switch await purchases.purchase(product) {
         case .success:
-            analytics.isPremium = purchases.isPro
+            analytics.isPremium = purchases.hasPurchasedPro
             analytics.purchaseCompleted(
                 productId: product.id,
                 source: source,
@@ -499,7 +529,7 @@ struct PaywallView: View {
         analytics.restoreCompleted(result: restoreResult(outcome))
         switch outcome {
         case .restored:
-            analytics.isPremium = purchases.isPro
+            analytics.isPremium = purchases.hasPurchasedPro
             didCompletePurchase = true
             let application = await environment.applyPendingProValue()
             hasAppliedPreview = application.valueApplied

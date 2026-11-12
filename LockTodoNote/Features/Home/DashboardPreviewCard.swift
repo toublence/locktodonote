@@ -45,6 +45,8 @@ struct DashboardPreviewCard: View {
                 } trailing: {
                     PreviewItems(snapshot: snapshot, mode: .memo, usesDdayMemo: true)
                 }
+            case .photoQuickActions:
+                PhotoQuickActionsPreview(state: PhotoQuickActionStore(store: environment.appGroup).activityState())
             }
         }
         .foregroundStyle(.white)

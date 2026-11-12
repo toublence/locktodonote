@@ -74,6 +74,7 @@ targets:
         buildPhase: resources
       # LiveActivityIntent must also be compiled into the host app process.
       - path: Extensions/WidgetExtension/GlanceCardAppIntents.swift
+      - path: Extensions/WidgetExtension/PhotoQuickActionIntents.swift
       - path: Extensions/WidgetExtension/WidgetLocalization.swift
     dependencies:
       - package: LockTodoNoteShared

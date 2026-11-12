@@ -105,28 +105,23 @@ private struct MonthGrid: View {
         VStack(spacing: 8) {
             header
 
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 7), spacing: 2) {
-                ForEach(weekdaySymbols, id: \.self) { symbol in
-                    Text(symbol)
-                        .font(.caption2)
-                        .foregroundStyle(palette.textTertiary)
+            // Not lazy: inside the tab's ScrollView a LazyVGrid could
+            // under-measure its height and push the last week out of the card.
+            Grid(horizontalSpacing: 0, verticalSpacing: 2) {
+                GridRow {
+                    ForEach(weekdaySymbols, id: \.self) { symbol in
+                        Text(symbol)
+                            .font(.caption2)
+                            .foregroundStyle(palette.textTertiary)
+                            .frame(maxWidth: .infinity)
+                    }
                 }
-                ForEach(Array(days.enumerated()), id: \.offset) { _, date in
-                    if let date {
-                        let todoItems = cardStore.calendarTodoCards(on: date).flatMap(\.checklistItems)
-                        let memoCount = cardStore.memoCards(on: date).count
-                        DayCell(
-                            date: date,
-                            isSelected: calendar.isDate(date, inSameDayAs: selectedDate),
-                            isToday: calendar.isDateInToday(date),
-                            pendingTodoCount: todoItems.filter { !$0.isDone }.count,
-                            completedTodoCount: todoItems.filter(\.isDone).count,
-                            memoCount: memoCount
-                        ) {
-                            selectedDate = date
+                ForEach(Array(weeks.enumerated()), id: \.offset) { _, week in
+                    GridRow {
+                        ForEach(Array(week.enumerated()), id: \.offset) { _, date in
+                            dayCell(date)
+                                .frame(maxWidth: .infinity)
                         }
-                    } else {
-                        Color.clear.frame(height: horizontalSizeClass == .regular ? 46 : 34)
                     }
                 }
             }
@@ -145,6 +140,35 @@ private struct MonthGrid: View {
                     shiftMonth(by: value.translation.width < 0 ? 1 : -1)
                 }
         )
+    }
+
+    private var weeks: [[Date?]] {
+        let all = days
+        return stride(from: 0, to: all.count, by: 7).map { start in
+            var week = Array(all[start..<min(start + 7, all.count)])
+            while week.count < 7 { week.append(nil) }
+            return week
+        }
+    }
+
+    @ViewBuilder
+    private func dayCell(_ date: Date?) -> some View {
+        if let date {
+            let todoItems = cardStore.calendarTodoCards(on: date).flatMap(\.checklistItems)
+            let memoCount = cardStore.memoCards(on: date).count
+            DayCell(
+                date: date,
+                isSelected: calendar.isDate(date, inSameDayAs: selectedDate),
+                isToday: calendar.isDateInToday(date),
+                pendingTodoCount: todoItems.filter { !$0.isDone }.count,
+                completedTodoCount: todoItems.filter(\.isDone).count,
+                memoCount: memoCount
+            ) {
+                selectedDate = date
+            }
+        } else {
+            Color.clear.frame(height: horizontalSizeClass == .regular ? 46 : 34)
+        }
     }
 
     private var header: some View {

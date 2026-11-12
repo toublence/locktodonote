@@ -30,8 +30,85 @@ func appLocale() -> Locale {
     return Locale(identifier: AppLanguagePreference.resolvedLocaleIdentifier(from: defaults))
 }
 
+/// Korean and English are written at the call site; every other language
+/// comes from `Bilingual.xcstrings`, keyed by the English text.
 func bilingualString(korean: String, english: String) -> String {
-    appLocale().language.languageCode?.identifier == "ko" ? korean : english
+    switch appLocale().language.languageCode?.identifier {
+    case "ko": return korean
+    case "en", nil: return english
+    default: return BilingualCatalog.translate(english)
+    }
+}
+
+/// Catalog code of the app's language: "ko", "ja", "zh-Hans", "zh-Hant", …
+func appLanguageCode() -> String? {
+    let locale = appLocale()
+    guard let code = locale.language.languageCode?.identifier else { return nil }
+    if code == "zh" {
+        return locale.language.script?.identifier == "Hant" || locale.identifier.contains("Hant") ? "zh-Hant" : "zh-Hans"
+    }
+    return code
+}
+
+enum BilingualCatalog {
+    private static let table = "Bilingual"
+    private static let missing = "\u{1}"
+
+    /// English texts built with interpolation; the catalog keys them with
+    /// %1$@ placeholders, so the runtime values are matched back in.
+    private static let templates: [String] = [
+        "%1$@ %2$@ a day",
+        "You're notified %1$@ after the last tap. Each new tap restarts the count.",
+        "The '%1$@' timer is running. Stop it first.",
+        "Photo buttons (%1$@/%2$@)",
+        "Last %1$@ each month",
+        "Every other %1$@",
+        "Every %1$@ days",
+        "%1$@-day free trial",
+        "Save %1$@%",
+        "Start %1$@-%2$@ free trial",
+        "Start for %1$@/year",
+        "Start for %1$@/month",
+        "%1$@ one-time purchase",
+        "Then %1$@/year",
+        "Then %1$@/month",
+    ]
+
+    private static let patterns: [(template: String, regex: NSRegularExpression)] = templates.compactMap { template in
+        var pattern = NSRegularExpression.escapedPattern(for: template)
+        for index in 1...2 {
+            pattern = pattern.replacingOccurrences(of: "%\(index)\\$@", with: "(.+?)")
+        }
+        guard let regex = try? NSRegularExpression(pattern: "^" + pattern + "$", options: [.dotMatchesLineSeparators]) else { return nil }
+        return (template, regex)
+    }
+
+    private static var bundle: Bundle {
+        let defaults = UserDefaults(suiteName: "group.com.namslab.glancecard")
+        if let language = defaults?.string(forKey: AppLanguagePreference.selectionKey),
+           let path = Bundle.main.path(forResource: language, ofType: "lproj"),
+           let selected = Bundle(path: path) {
+            return selected
+        }
+        return .main
+    }
+
+    static func translate(_ english: String) -> String {
+        let bundle = bundle
+        let direct = bundle.localizedString(forKey: english, value: missing, table: table)
+        if direct != missing { return direct }
+        let range = NSRange(english.startIndex..., in: english)
+        for (template, regex) in patterns {
+            guard let match = regex.firstMatch(in: english, range: range) else { continue }
+            var result = bundle.localizedString(forKey: template, value: template, table: table)
+            for group in 1..<match.numberOfRanges {
+                guard let swiftRange = Range(match.range(at: group), in: english) else { continue }
+                result = result.replacingOccurrences(of: "%\(group)$@", with: String(english[swiftRange]))
+            }
+            return result
+        }
+        return english
+    }
 }
 
 func appDateString(

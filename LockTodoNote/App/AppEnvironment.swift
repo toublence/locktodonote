@@ -90,7 +90,8 @@ final class AppEnvironment: ObservableObject {
         self.liveActivity = liveActivity
         self.purchases = purchases
         self.analytics = analytics
-        self.ads = AdService(analytics: analytics, cachedIsPro: purchases.isPro)
+        // Ads follow what was actually bought; the starter trial keeps them.
+        self.ads = AdService(analytics: analytics, cachedIsPro: purchases.hasPurchasedPro)
         self.notifications = notifications
         self.reviewCoordinator = reviewCoordinator
         self.links = LinkStore(store: appGroup)
@@ -152,10 +153,6 @@ final class AppEnvironment: ObservableObject {
            let envelope = try? JSONDecoder().decode(PendingPurchaseEnvelope.self, from: data) {
             pendingPurchaseContext = envelope.context
             pendingProPreview = envelope.preview?.draft(snapshot: dashboard.currentSnapshot())
-        }
-        ads.configure { [weak self] in
-            guard let self else { return true }
-            return self.needsOnboarding || self.purchases.isPurchasing
         }
         setupDataChangeObserver()
     }
@@ -230,12 +227,13 @@ final class AppEnvironment: ObservableObject {
         reviewCoordinator.recordUsageDay()
         await purchases.refreshEntitlement()
         // The launch ad is waiting on this answer; Reminders sync can take seconds.
-        ads.updateEntitlement(isPro: purchases.isPro, resolved: purchases.hasResolvedEntitlement)
+        ads.updateEntitlement(isPro: purchases.hasPurchasedPro, resolved: purchases.hasResolvedEntitlement)
         _ = await verifyWidgetInstallation()
         reminderSync.updateEntitlement(isPro: purchases.isPro)
         await reminderSync.synchronize()
-        analytics.isPremium = purchases.isPro
+        analytics.isPremium = purchases.hasPurchasedPro
         enforceTemplateEntitlement(purchases.entitlement)
+        offerPaywallAfterStarterTrialIfNeeded()
         await purchases.loadProducts()
         dashboard.refreshSelectionFromSharedDefaults()
         dashboard.publish()
@@ -388,6 +386,9 @@ final class AppEnvironment: ObservableObject {
         dashboard.refreshSelectionFromSharedDefaults()
         settingsStore.refreshFromSharedDefaults()
         purchases.refreshTrialState()
+        // A free trial that ended while the app was away closes Pro now.
+        enforceTemplateEntitlement(purchases.entitlement)
+        offerPaywallAfterStarterTrialIfNeeded()
         liveActivity.refreshState()
         recordStaleActivityIfNeeded()
         analytics.flushQueuedEvents()
@@ -517,7 +518,7 @@ final class AppEnvironment: ObservableObject {
         transaction: StoreKit.Transaction?
     ) async {
         analytics.isPremium = entitlement.isPro
-        reminderSync.updateEntitlement(isPro: entitlement.isPro)
+        reminderSync.updateEntitlement(isPro: purchases.isPro)
         ads.updateEntitlement(isPro: entitlement.isPro, resolved: purchases.hasResolvedEntitlement)
         analytics.trialType = entitlement.temporaryTrialActive ? "temporary_pro_24h" : "none"
         enforceTemplateEntitlement(entitlement)
@@ -567,7 +568,23 @@ final class AppEnvironment: ObservableObject {
         appGroup.defaults?.removeObject(forKey: Self.pendingPurchaseKey)
     }
 
+    private static let starterTrialPaywallShownKey = "locktodonote.starter_pro_trial.paywall_shown.v1"
+
+    /// The moment the starter trial ends is the moment Pro is worth most:
+    /// show the paywall once, then never again for this reason.
+    private func offerPaywallAfterStarterTrialIfNeeded() {
+        guard purchases.starterTrialEnded, !needsOnboarding,
+              appGroup.defaults?.bool(forKey: Self.starterTrialPaywallShownKey) != true else { return }
+        appGroup.defaults?.set(true, forKey: Self.starterTrialPaywallShownKey)
+        reminderSync.updateEntitlement(isPro: purchases.isPro)
+        requestPaywall(source: "starter_trial_ended")
+    }
+
     private func enforceTemplateEntitlement(_ entitlement: Entitlement) {
+        // Accent themes were open during the trial; return to the default.
+        if purchases.starterTrialEnded, !entitlement.canUse(.themes), themeStore.colorTheme != .default {
+            themeStore.colorTheme = .default
+        }
         guard let feature = settingsStore.settings.template.proFeature,
               !entitlement.canUse(feature)
         else { return }

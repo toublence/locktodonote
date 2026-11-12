@@ -21,6 +21,7 @@ struct LockScreenTabView: View {
     @State private var editingTodo: TodoEntry?
     @State private var deletingTodo: TodoEntry?
     @State private var isEditingDday = false
+    @State private var showsPhotoQuickSettings = false
     @State private var photoItem: PhotosPickerItem?
     @State private var photoSelectionTemplate: LockScreenTemplate?
     @State private var errorMessage: String?
@@ -45,11 +46,18 @@ struct LockScreenTabView: View {
         ScrollViewReader { scroll in
         ScrollView {
             VStack(alignment: .leading, spacing: horizontalSizeClass == .regular ? 24 : 16) {
+                ProTrialBanner()
                 if shouldShowQuickAddTip {
                     quickAddTipBanner
                 }
                 templateSection
-                quickCapture
+                // The photo template replaces the todo|memo capture area with its
+                // own buttons; every other template keeps the capture area.
+                if template == .photoQuickActions {
+                    photoQuickActionsSection
+                } else {
+                    quickCapture
+                }
                 if environment.widgetConfigurationKnown && !environment.isLockScreenWidgetInstalled {
                     Button {
                         showsWidgetGuide = true
@@ -101,6 +109,10 @@ struct LockScreenTabView: View {
         }
         .sheet(isPresented: $isEditingDday) {
             DdayEditorSheet()
+                .environment(\.palette, palette)
+        }
+        .sheet(isPresented: $showsPhotoQuickSettings) {
+            PhotoQuickActionsSettingsView()
                 .environment(\.palette, palette)
         }
         .sheet(item: $infoTemplate) { template in
@@ -160,7 +172,7 @@ struct LockScreenTabView: View {
                     Text(
                         appString(
                             localized: "home.quickAddTip.title",
-                            defaultValue: "잠금화면에서 바로 할 일 추가하기 — 단축어 설정하기"
+                            defaultValue: "Add todos directly from Lock Screen — Set up Shortcuts"
                         )
                     )
                     .font(.subheadline.weight(.semibold))
@@ -361,6 +373,21 @@ struct LockScreenTabView: View {
         if resolved.usesDday {
             isEditingDday = true
         }
+        if resolved == .photoQuickActions,
+           PhotoQuickActionStore(store: environment.appGroup).loadConfig().buttons.isEmpty {
+            showsPhotoQuickSettings = true
+        }
+    }
+
+    /// Same outer card as the capture area, so the swap keeps the page layout.
+    private var photoQuickActionsSection: some View {
+        PhotoQuickActionsSummaryCard { showsPhotoQuickSettings = true }
+            .padding(16)
+            .background(palette.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .stroke(palette.border, lineWidth: 1)
+            )
     }
 
     private var quickCapture: some View {
@@ -1219,6 +1246,8 @@ private struct MemoRowView: View {
 extension LockScreenTemplate {
     static let userFacingCases: [LockScreenTemplate] = [
         .calendarItems,
+        // Right after the free default: the template most people will want.
+        .photoQuickActions,
         .memoTodo,
         .dateTodo,
         .imageTodo,
@@ -1227,7 +1256,8 @@ extension LockScreenTemplate {
 
     var supportsTodoAndMemo: Bool {
         switch self {
-        case .calendarItems, .memoTodo, .dateMemo, .dateTodo, .imageMemo, .imageTodo: true
+        // Photo Quick Actions keeps the capture box as it was (todo or memo).
+        case .calendarItems, .memoTodo, .dateMemo, .dateTodo, .imageMemo, .imageTodo, .photoQuickActions: true
         case .ddayMemo: false
         }
     }
@@ -1261,6 +1291,7 @@ extension LockScreenTemplate {
         case .imageMemo, .imageTodo:
             appString(localized: "template.imageContent", defaultValue: "Image + Todo · Memo")
         case .ddayMemo: appString(localized: "template.ddayMemo", defaultValue: "D-Day + Memo")
+        case .photoQuickActions: PhotoQuickActionsCopy.templateName
         }
     }
 
@@ -1271,6 +1302,7 @@ extension LockScreenTemplate {
         case .dateMemo, .dateTodo: "calendar.day.timeline.left"
         case .imageMemo, .imageTodo: "photo"
         case .ddayMemo: "calendar.badge.clock"
+        case .photoQuickActions: "person.crop.circle.badge.checkmark"
         }
     }
 
@@ -1286,6 +1318,8 @@ extension LockScreenTemplate {
             appString(localized: "template.short.image", defaultValue: "Image")
         case .ddayMemo:
             appString(localized: "template.short.dday", defaultValue: "D-Day")
+        case .photoQuickActions:
+            PhotoQuickActionsCopy.shortName
         }
     }
 }

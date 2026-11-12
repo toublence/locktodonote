@@ -132,6 +132,7 @@ struct ProTemplateInfoSheet: View {
     @EnvironmentObject private var dashboard: DashboardCoordinator
     @EnvironmentObject private var analytics: AnalyticsService
     @EnvironmentObject private var environment: AppEnvironment
+    @EnvironmentObject private var purchases: PurchaseService
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
 
@@ -155,86 +156,98 @@ struct ProTemplateInfoSheet: View {
                     .foregroundStyle(palette.textPrimary)
                     .padding(.top, 12)
 
-                DashboardPreviewCard(
-                    snapshot: previewSnapshot,
-                    previewImageData: previewImageData
-                )
-                .onAppear {
-                    guard !didLogPreview else { return }
-                    didLogPreview = true
-                    analytics.proPreviewViewed(template.rawValue)
-                }
-
-                if template == .imageMemo || template == .imageTodo {
-                    PhotosPicker(selection: $photoItem, matching: .images) {
-                        Label(
-                            bilingualString(korean: "사진 선택", english: "Choose a photo"),
-                            systemImage: "photo.on.rectangle"
-                        )
-                        .frame(maxWidth: .infinity)
+                if template == .photoQuickActions {
+                    ScrollView {
+                        PhotoQuickActionsPromoView(freeDayUsed: purchases.starterTrialEnded)
+                            .padding(.vertical, 4)
                     }
-                    .buttonStyle(.bordered)
-                    .onChange(of: photoItem) { item in
-                        guard let item else { return }
-                        Task {
-                            do {
-                                guard let data = try await item.loadTransferable(type: Data.self) else {
-                                    throw PhotoPreviewError.emptyData
+                    .onAppear {
+                        guard !didLogPreview else { return }
+                        didLogPreview = true
+                        analytics.proPreviewViewed(template.rawValue)
+                    }
+                } else {
+                    DashboardPreviewCard(
+                        snapshot: previewSnapshot,
+                        previewImageData: previewImageData
+                    )
+                    .onAppear {
+                        guard !didLogPreview else { return }
+                        didLogPreview = true
+                        analytics.proPreviewViewed(template.rawValue)
+                    }
+
+                    if template == .imageMemo || template == .imageTodo {
+                        PhotosPicker(selection: $photoItem, matching: .images) {
+                            Label(
+                                bilingualString(korean: "사진 선택", english: "Choose a photo"),
+                                systemImage: "photo.on.rectangle"
+                            )
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        .onChange(of: photoItem) { item in
+                            guard let item else { return }
+                            Task {
+                                do {
+                                    guard let data = try await item.loadTransferable(type: Data.self) else {
+                                        throw PhotoPreviewError.emptyData
+                                    }
+                                    previewImageData = data
+                                    trackInteraction()
+                                } catch {
+                                    photoError = appString(
+                                        localized: "image.loadFailed",
+                                        defaultValue: "That photo could not be loaded. Please choose another one."
+                                    )
                                 }
-                                previewImageData = data
-                                trackInteraction()
-                            } catch {
-                                photoError = appString(
-                                    localized: "image.loadFailed",
-                                    defaultValue: "That photo could not be loaded. Please choose another one."
-                                )
                             }
                         }
                     }
-                }
 
-                if template == .ddayMemo {
-                    VStack(spacing: 12) {
-                        TextField(
-                            bilingualString(korean: "제목", english: "Title"),
-                            text: $previewTitle
-                        )
-                        DatePicker(
-                            bilingualString(korean: "날짜", english: "Date"),
-                            selection: $previewDate,
-                            displayedComponents: .date
-                        )
-                        TextField(
-                            bilingualString(korean: "메모", english: "Memo"),
-                            text: $previewMemo,
-                            axis: .vertical
-                        )
-                        .lineLimit(2...4)
+                    if template == .ddayMemo {
+                        VStack(spacing: 12) {
+                            TextField(
+                                bilingualString(korean: "제목", english: "Title"),
+                                text: $previewTitle
+                            )
+                            DatePicker(
+                                bilingualString(korean: "날짜", english: "Date"),
+                                selection: $previewDate,
+                                displayedComponents: .date
+                            )
+                            TextField(
+                                bilingualString(korean: "메모", english: "Memo"),
+                                text: $previewMemo,
+                                axis: .vertical
+                            )
+                            .lineLimit(2...4)
+                        }
+                        .textFieldStyle(.roundedBorder)
+                        .onChange(of: previewTitle) { _ in trackInteraction() }
+                        .onChange(of: previewMemo) { _ in trackInteraction() }
+                        .onChange(of: previewDate) { _ in trackInteraction() }
                     }
-                    .textFieldStyle(.roundedBorder)
-                    .onChange(of: previewTitle) { _ in trackInteraction() }
-                    .onChange(of: previewMemo) { _ in trackInteraction() }
-                    .onChange(of: previewDate) { _ in trackInteraction() }
-                }
 
-                VStack(spacing: 3) {
-                    Text(bilingualString(korean: "미리보기입니다.", english: "This is a preview."))
-                    Text(bilingualString(
-                        korean: "Pro 구매 후 잠금화면에 적용됩니다.",
-                        english: "It will be applied to your Lock Screen after purchasing Pro."
-                    ))
-                }
-                .font(.caption.weight(.semibold))
-                .multilineTextAlignment(.center)
-                .foregroundStyle(palette.textSecondary)
-
-                Text(template.proDescription)
-                    .font(.subheadline)
+                    VStack(spacing: 3) {
+                        Text(bilingualString(korean: "미리보기입니다.", english: "This is a preview."))
+                        Text(bilingualString(
+                            korean: "Pro 구매 후 잠금화면에 적용됩니다.",
+                            english: "It will be applied to your Lock Screen after purchasing Pro."
+                        ))
+                    }
+                    .font(.caption.weight(.semibold))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(palette.textSecondary)
-                    .padding(.horizontal, 24)
 
-                Spacer()
+                    Text(template.proDescription)
+                        .font(.subheadline)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(palette.textSecondary)
+                        .padding(.horizontal, 24)
+                }
+
+                if template != .photoQuickActions { Spacer() }
 
                 Button { onUpgrade(previewDraft) } label: {
                     VStack(spacing: 2) {
@@ -371,6 +384,8 @@ extension LockScreenTemplate: @retroactive Identifiable {
             )
         case .calendarItems:
             ""
+        case .photoQuickActions:
+            PhotoQuickActionsCopy.templateDescription
         }
     }
 
@@ -382,6 +397,8 @@ extension LockScreenTemplate: @retroactive Identifiable {
             appString(localized: "template.useImage", defaultValue: "Use image card")
         case .memoTodo:
             appString(localized: "template.useMemoTodo", defaultValue: "Use Memo + Todo card")
+        case .photoQuickActions:
+            bilingualString(korean: "포토 퀵 액션 계속 쓰기", english: "Keep using Photo Quick Actions")
         case .calendarItems, .dateMemo, .dateTodo:
             appString(localized: "template.usePro", defaultValue: "Use this card")
         }

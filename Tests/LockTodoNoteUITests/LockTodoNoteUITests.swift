@@ -45,7 +45,6 @@ final class LockTodoNoteUITests: XCTestCase {
         let app = launchApp(skipOnboarding: false)
         let primary = app.buttons["onboarding.primary"]
         XCTAssertTrue(primary.waitForExistence(timeout: 15))
-        primary.tap()
 
         let field = app.textFields["onboarding.todoField"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
@@ -65,7 +64,6 @@ final class LockTodoNoteUITests: XCTestCase {
         let app = launchApp(skipOnboarding: false)
         let primary = app.buttons["onboarding.primary"]
         XCTAssertTrue(primary.waitForExistence(timeout: 15))
-        primary.tap()
 
         XCTAssertTrue(app.textFields["onboarding.todoField"].waitForExistence(timeout: 5))
         XCTAssertFalse(primary.isEnabled, "an empty todo cannot be submitted")

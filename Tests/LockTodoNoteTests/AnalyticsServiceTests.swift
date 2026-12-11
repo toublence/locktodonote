@@ -197,12 +197,29 @@ struct AnalyticsServiceTests {
             precision: 2,
             adapterName: "GADMAdapterGoogle"
         )
+        service.interstitialAdPaid(
+            entryPoint: "template_applied",
+            requestId: "req-3",
+            value: 0.012,
+            currency: "USD",
+            precision: 2,
+            adapterName: "GADMAdapterGoogle"
+        )
+        service.bannerAdPaid(
+            requestId: "req-4",
+            value: 0.001,
+            currency: "USD",
+            precision: 2,
+            adapterName: "GADMAdapterGoogle"
+        )
 
-        #expect(backend.names() == ["rewarded_ad_paid", "app_open_ad_paid"])
+        #expect(backend.names() == ["rewarded_ad_paid", "app_open_ad_paid", "interstitial_ad_paid", "banner_ad_paid"])
         #expect(!backend.names().contains("ad_impression"))
         #expect(backend.parameters(for: "rewarded_ad_paid")?["ad_is_test"] as? Int == (AdPolicy.isTest ? 1 : 0))
         #expect(backend.parameters(for: "rewarded_ad_paid")?["is_revenue_event"] as? Int == 0)
         #expect(backend.parameters(for: "app_open_ad_paid")?["ad_is_test"] as? Int == (AdPolicy.isTest ? 1 : 0))
+        #expect(backend.parameters(for: "interstitial_ad_paid")?["is_revenue_event"] as? Int == 0)
+        #expect(backend.parameters(for: "banner_ad_paid")?["is_revenue_event"] as? Int == 0)
     }
 
     @Test func migrationOutcomesReportOnlyWhenSomethingHappened() {
@@ -446,9 +463,24 @@ struct Release122AnalyticsTests {
         let store = AppGroupStore(suiteName: suite)
         let backend = RecordingAnalyticsBackend()
         let service = AnalyticsService(store: store, backend: backend)
-        let date = Date()
-        for _ in 0..<10 { store.enqueueAnalyticsEvent(name: "widget_timeline_requested", createdAt: date) }
+        let calendar = Calendar.current
+        let day1Start = calendar.startOfDay(for: Date())
+        let day1Morning = day1Start.addingTimeInterval(2 * 3600)
+        let day1Evening = day1Start.addingTimeInterval(10 * 3600)
+        let day2Morning = calendar.date(byAdding: .day, value: 1, to: day1Start)!.addingTimeInterval(2 * 3600)
+
+        #expect(store.shouldRecordWidgetTimelineRequest(on: day1Morning))
+        for _ in 0..<5 { store.enqueueAnalyticsEvent(name: "widget_timeline_requested", createdAt: day1Morning) }
+        // Still throttled later on the same calendar day (> 1 hour later).
+        #expect(!store.shouldRecordWidgetTimelineRequest(on: day1Evening))
+        store.enqueueAnalyticsEvent(name: "widget_timeline_requested", createdAt: day1Evening)
         #expect(store.queuedAnalyticsEvents().count == 1)
+
+        // Allowed again on the next calendar day.
+        #expect(store.shouldRecordWidgetTimelineRequest(on: day2Morning))
+        store.enqueueAnalyticsEvent(name: "widget_timeline_requested", createdAt: day2Morning)
+        #expect(store.queuedAnalyticsEvents().count == 2)
+
         service.quickCaptureFocused(type: "todo", source: "private user input")
         #expect(backend.events.allSatisfy { $0.parameters["source"] as? String == "unknown" })
     }

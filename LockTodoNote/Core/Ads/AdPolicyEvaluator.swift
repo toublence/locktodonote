@@ -64,12 +64,6 @@ enum AppOpenAdPolicyEvaluator {
         guard !input.isOnboardingActive else {
             return .skip(reason: "onboarding_active")
         }
-        guard input.daysSinceInstall >= 1 else {
-            return .skip(reason: "install_day")
-        }
-        guard input.hasFirstLockScreenActivated else {
-            return .skip(reason: "before_first_lock_screen")
-        }
         guard input.todayImpressionCount < AdPolicy.appOpenMaxDailyImpressions else {
             return .skip(reason: "daily_cap_reached")
         }
@@ -79,7 +73,7 @@ enum AppOpenAdPolicyEvaluator {
                 return .skip(reason: "ad_dismiss_return")
             }
             if sinceDismiss < AdPolicy.fullScreenAdCooldown {
-                return .skip(reason: "cooldown_15m")
+                return .skip(reason: "cooldown_3m")
             }
         }
         guard let backgroundedAt = input.enteredBackgroundAt else {
@@ -99,13 +93,81 @@ enum AppOpenAdPolicyEvaluator {
     }
 }
 
-/// Persists daily App Open Ad impression counters and the 15-minute cross-format
-/// full-screen ad cooldown across app launches.
+/// Natural completion triggers eligible for an Interstitial Ad.
+enum InterstitialTrigger: String, Equatable, Sendable {
+    case templateApplied = "template_applied"
+    case contentSaved = "content_saved"
+    case layoutProfileApplied = "layout_profile_applied"
+}
+
+/// Pure, deterministic evaluator for Interstitial Ad eligibility.
+struct InterstitialAdPolicyInput: Equatable, Sendable {
+    var isAdsEnabled: Bool
+    var isEntitlementResolved: Bool
+    var hasAdFreeAccess: Bool
+    var isOnboardingActive: Bool
+    var hasCompletedFirstProtectedAction: Bool
+    var trigger: InterstitialTrigger
+    var contentSaveCountAfterFirstAction: Int
+    var lastFullScreenAdDismissedAt: Date?
+    var hasUsablePreloadedAd: Bool
+    var activeProtectionReason: String?
+    var now: Date
+}
+
+enum InterstitialAdDecision: Equatable, Sendable {
+    case show
+    case skip(reason: String)
+}
+
+enum InterstitialAdPolicyEvaluator {
+    static func evaluate(_ input: InterstitialAdPolicyInput) -> InterstitialAdDecision {
+        guard input.isAdsEnabled else {
+            return .skip(reason: "ads_disabled")
+        }
+        guard input.isEntitlementResolved else {
+            return .skip(reason: "entitlement_unresolved")
+        }
+        guard !input.hasAdFreeAccess else {
+            return .skip(reason: "ad_free_entitlement")
+        }
+        guard !input.isOnboardingActive else {
+            return .skip(reason: "onboarding_active")
+        }
+        if let protection = input.activeProtectionReason {
+            return .skip(reason: protection)
+        }
+        guard input.hasCompletedFirstProtectedAction else {
+            return .skip(reason: "first_action_protected")
+        }
+        if input.trigger == .contentSaved {
+            guard input.contentSaveCountAfterFirstAction > 0,
+                  input.contentSaveCountAfterFirstAction % AdPolicy.interstitialSaveInterval == 0 else {
+                return .skip(reason: "save_interval_not_reached")
+            }
+        }
+        if let lastDismissed = input.lastFullScreenAdDismissedAt {
+            let sinceDismiss = input.now.timeIntervalSince(lastDismissed)
+            if sinceDismiss < AdPolicy.fullScreenAdCooldown {
+                return .skip(reason: "cooldown_3m")
+            }
+        }
+        guard input.hasUsablePreloadedAd else {
+            return .skip(reason: "ad_not_ready")
+        }
+        return .show
+    }
+}
+
+/// Persists daily App Open Ad impression counters, interstitial cadence counters,
+/// and the 3-minute cross-format full-screen ad cooldown across app launches.
 struct AdFrequencyStore: Sendable {
     private enum Keys {
         static let lastFullScreenDismissedAt = "locktodonote.ads.last_fullscreen_dismissed_at.v1"
         static let appOpenDailyDate = "locktodonote.ads.app_open_daily_date.v1"
         static let appOpenDailyCount = "locktodonote.ads.app_open_daily_count.v1"
+        static let firstActionProtectedDone = "locktodonote.ads.first_action_protected_done.v1"
+        static let interstitialSaveCount = "locktodonote.ads.interstitial_save_count.v1"
     }
 
     private let store: AppGroupStore
@@ -142,6 +204,26 @@ struct AdFrequencyStore: Sendable {
         let next = current + 1
         defaults.set(key, forKey: Keys.appOpenDailyDate)
         defaults.set(next, forKey: Keys.appOpenDailyCount)
+        return next
+    }
+
+    var hasCompletedFirstProtectedAction: Bool {
+        store.defaults?.bool(forKey: Keys.firstActionProtectedDone) ?? false
+    }
+
+    func markFirstProtectedActionCompleted() {
+        store.defaults?.set(true, forKey: Keys.firstActionProtectedDone)
+    }
+
+    var contentSaveCountAfterFirstAction: Int {
+        max(0, store.defaults?.integer(forKey: Keys.interstitialSaveCount) ?? 0)
+    }
+
+    @discardableResult
+    func incrementContentSaveCount() -> Int {
+        guard let defaults = store.defaults else { return 0 }
+        let next = max(0, defaults.integer(forKey: Keys.interstitialSaveCount)) + 1
+        defaults.set(next, forKey: Keys.interstitialSaveCount)
         return next
     }
 }

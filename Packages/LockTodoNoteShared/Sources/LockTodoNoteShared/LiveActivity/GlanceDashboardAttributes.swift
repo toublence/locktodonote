@@ -213,6 +213,9 @@ public struct GlanceMemoState: Codable, Hashable, Identifiable, Sendable {
 }
 
 extension DashboardActivityState {
+    /// Safe payload budget under iOS ActivityKit's 4,096-byte ContentState limit.
+    public static let maxPayloadBytes = 3_600
+
     /// Builds the wire payload from a snapshot, dropping the calendar grid and
     /// keeping only the day ids that carry content.
     public init(snapshot: DashboardSnapshot) {
@@ -261,5 +264,75 @@ extension DashboardActivityState {
         if snapshot.lockScreenLayout == LockScreenTemplate.photoQuickActions.rawValue {
             photoQuickActions = PhotoQuickActionStore().activityState()
         }
+        self = sanitizedForLiveActivity()
+    }
+
+    /// Trims text fields and item arrays so the JSON-encoded ContentState stays
+    /// safely within iOS ActivityKit's 4 KB payload budget.
+    public func sanitizedForLiveActivity(maxBytes: Int = DashboardActivityState.maxPayloadBytes) -> DashboardActivityState {
+        var copy = self
+        copy.calendarDays = []
+        copy.calendarTitle = Self.trimOptional(copy.calendarTitle, limit: 60)
+        copy.calendarText = Self.trimOptional(copy.calendarText, limit: 80)
+        copy.todayTitle = Self.trimOptional(copy.todayTitle, limit: 60)
+        copy.todayText = Self.trimOptional(copy.todayText, limit: 120)
+        copy.memoTitle = Self.trimOptional(copy.memoTitle, limit: 80)
+        copy.memoText = Self.trimOptional(copy.memoText, limit: 220)
+        copy.countdownTitle = Self.trimOptional(copy.countdownTitle, limit: 60)
+        copy.countdownText = Self.trimOptional(copy.countdownText, limit: 60)
+        copy.ddayTitle = Self.trimOptional(copy.ddayTitle, limit: 60)
+        copy.ddayText = Self.trimOptional(copy.ddayText, limit: 60)
+        copy.ddayMemo = Self.trimOptional(copy.ddayMemo, limit: 160)
+        copy.todoItems = Array(copy.todoItems.prefix(6)).map {
+            GlanceTodoState(id: String($0.id.prefix(64)), text: Self.trim($0.text, limit: 80), isDone: $0.isDone)
+        }
+        copy.memoItems = Array(copy.memoItems.prefix(4)).map {
+            GlanceMemoState(
+                id: String($0.id.prefix(64)),
+                title: Self.trim($0.title, limit: 60),
+                bodyPreview: Self.trimOptional($0.bodyPreview, limit: 120)
+            )
+        }
+        copy.itemDateIds = Array(copy.itemDateIds.prefix(42))
+
+        if copy.encodedByteCount() <= maxBytes { return copy }
+
+        // Progressively shrink bulky fields until the encoded payload fits.
+        copy.memoText = Self.trimOptional(copy.memoText, limit: 100)
+        copy.ddayMemo = Self.trimOptional(copy.ddayMemo, limit: 80)
+        copy.memoItems = Array(copy.memoItems.prefix(2)).map {
+            GlanceMemoState(id: $0.id, title: Self.trim($0.title, limit: 40), bodyPreview: Self.trimOptional($0.bodyPreview, limit: 60))
+        }
+        copy.todoItems = Array(copy.todoItems.prefix(5)).map {
+            GlanceTodoState(id: $0.id, text: Self.trim($0.text, limit: 50), isDone: $0.isDone)
+        }
+        if copy.encodedByteCount() <= maxBytes { return copy }
+
+        copy.memoItems = Array(copy.memoItems.prefix(1)).map {
+            GlanceMemoState(id: $0.id, title: Self.trim($0.title, limit: 32), bodyPreview: nil)
+        }
+        copy.itemDateIds = Array(copy.itemDateIds.prefix(14))
+        copy.todoItems = Array(copy.todoItems.prefix(3)).map {
+            GlanceTodoState(id: $0.id, text: Self.trim($0.text, limit: 36), isDone: $0.isDone)
+        }
+        if copy.encodedByteCount() <= maxBytes { return copy }
+
+        copy.memoText = Self.trimOptional(copy.memoText, limit: 40)
+        copy.itemDateIds = []
+        copy.memoItems = []
+        return copy
+    }
+
+    public func encodedByteCount() -> Int {
+        (try? JSONEncoder().encode(self).count) ?? 0
+    }
+
+    private static func trim(_ text: String, limit: Int) -> String {
+        guard text.count > limit, limit > 1 else { return text }
+        return String(text.prefix(limit - 1)) + "…"
+    }
+
+    private static func trimOptional(_ text: String?, limit: Int) -> String? {
+        text.map { trim($0, limit: limit) }
     }
 }

@@ -297,16 +297,41 @@ public struct AppGroupStore: Sendable {
 
     // MARK: - Analytics queue
 
+    private static let widgetTimelineThrottleDayKey = "analytics.throttle.daily.widget_timeline_requested"
+
+    /// Returns true if `widget_timeline_requested` has not yet been recorded on
+    /// `date`'s calendar day, allowing widget extensions to skip queue writes.
+    public func shouldRecordWidgetTimelineRequest(
+        on date: Date = Date(),
+        calendar: Calendar = .current
+    ) -> Bool {
+        guard let defaults else { return false }
+        let dayKey = FlutterDate.dateKey(date, calendar: calendar)
+        return defaults.string(forKey: Self.widgetTimelineThrottleDayKey) != dayKey
+    }
+
     public func enqueueAnalyticsEvent(
         name: String,
         parameters: [String: Any] = [:],
         eventId: String = UUID().uuidString,
         createdAt: Date = Date()
     ) {
+        // Fast-path daily throttle before acquiring the cross-process lock so
+        // frequent WidgetKit refreshes do not cause UserDefaults write load.
+        if name == "widget_timeline_requested" {
+            let dayKey = FlutterDate.dateKey(createdAt)
+            if defaults?.string(forKey: Self.widgetTimelineThrottleDayKey) == dayKey {
+                return
+            }
+        }
         return withQueueAccess {
             guard let defaults else { return }
             // Frequent OS timeline callbacks must not evict real user actions.
-            if ["widget_timeline_requested", "lockscreen_activity_updated"].contains(name) {
+            if name == "widget_timeline_requested" {
+                let dayKey = FlutterDate.dateKey(createdAt)
+                guard defaults.string(forKey: Self.widgetTimelineThrottleDayKey) != dayKey else { return }
+                defaults.set(dayKey, forKey: Self.widgetTimelineThrottleDayKey)
+            } else if name == "lockscreen_activity_updated" {
                 let key = "analytics.throttle." + name
                 let last = defaults.double(forKey: key)
                 guard createdAt.timeIntervalSince1970 - last >= 3600 else { return }

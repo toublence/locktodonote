@@ -351,6 +351,13 @@ final class AppEnvironment: ObservableObject {
         guard !needsOnboarding, !isStartingLiveActivity else { return }
         liveActivity.refreshState()
         guard !liveActivity.state.isRunning else { return }
+        // Never repeatedly call Activity.request when Live Activities are disabled or unsupported.
+        guard liveActivity.isSupportedAndEnabled else { return }
+        // Defer automatic starts if the app is not currently foreground `.active`.
+        guard liveActivity.isForegroundActive else {
+            liveActivity.enqueuePendingStart(snapshot: dashboard.currentSnapshot(), isPro: purchases.isPro)
+            return
+        }
         // Re-entering the app starts the selected card, even after dismissal
         // or when a calendar/date card currently has no todos or memos.
         isStartingLiveActivity = true
@@ -374,6 +381,7 @@ final class AppEnvironment: ObservableObject {
                 requestId: requestId
             )
         } catch let error as LiveActivityService.LiveActivityError {
+            if error == .deferredUntilForeground { return }
             analytics.liveActivityStartFailed(
                 reason: error.analyticsReason,
                 templateId: settingsStore.settings.template.rawValue,

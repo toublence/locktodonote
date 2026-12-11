@@ -13,6 +13,7 @@ struct QuickCaptureView: View {
     @EnvironmentObject private var settingsStore: LockScreenSettingsStore
     @EnvironmentObject private var dashboard: DashboardCoordinator
     @EnvironmentObject private var analytics: AnalyticsService
+    @EnvironmentObject private var ads: AdService
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.palette) private var palette
 
@@ -188,6 +189,7 @@ struct QuickCaptureView: View {
 
         text = ""
         dashboard.publish()
+        ads.recordNaturalActionAndPresentInterstitialIfReady(trigger: .contentSaved)
     }
 
     private func recordSaveFailure(operation: String) {

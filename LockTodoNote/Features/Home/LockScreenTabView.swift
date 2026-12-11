@@ -768,6 +768,7 @@ struct LockScreenTabView: View {
         }
 
         captureText = ""
+        ads.recordNaturalActionAndPresentInterstitialIfReady(trigger: .contentSaved)
     }
 
     private func reportSaveFailure(operation: String) {
@@ -779,6 +780,14 @@ struct LockScreenTabView: View {
     }
 
     private func startLiveActivity() async {
+        // When Live Activities are disabled or unsupported, guide straight to the
+        // Lock Screen widget fallback instead of retrying Activity.request.
+        guard liveActivity.isSupportedAndEnabled else {
+            liveActivity.refreshState()
+            analytics.widgetSetupStarted()
+            showsWidgetGuide = true
+            return
+        }
         let wasRunning = liveActivity.state.isRunning
         let requestId = UUID().uuidString
         analytics.liveActivityStartAttempt(
@@ -802,6 +811,14 @@ struct LockScreenTabView: View {
             // proven its value — the one place a paywall is earned.
             await environment.offerPaywallAfterFirstLockScreenSuccess()
         } catch let error as LiveActivityService.LiveActivityError {
+            if error.requiresWidgetFallback {
+                analytics.widgetSetupStarted()
+                showsWidgetGuide = true
+                return
+            }
+            if error == .deferredUntilForeground {
+                return
+            }
             analytics.liveActivityStartFailed(
                 reason: error.analyticsReason,
                 templateId: template.rawValue,

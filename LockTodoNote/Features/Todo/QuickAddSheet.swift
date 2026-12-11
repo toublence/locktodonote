@@ -12,6 +12,7 @@ struct QuickAddSheet: View {
     @EnvironmentObject private var settingsStore: LockScreenSettingsStore
     @EnvironmentObject private var analytics: AnalyticsService
     @EnvironmentObject private var environment: AppEnvironment
+    @EnvironmentObject private var ads: AdService
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
 
@@ -167,6 +168,10 @@ struct QuickAddSheet: View {
             analytics.memoCreated(source: source, templateId: settingsStore.settings.template.rawValue)
         }
         dismiss()
+        ads.recordNaturalActionAndPresentInterstitialIfReady(
+            trigger: .contentSaved,
+            deferForSheetDismissal: true
+        )
     }
 
     private func failSave(operation: String) {
@@ -184,6 +189,7 @@ struct MemoEditorSheet: View {
 
     @EnvironmentObject private var cardStore: CardStore
     @EnvironmentObject private var analytics: AnalyticsService
+    @EnvironmentObject private var ads: AdService
     @Environment(\.dismiss) private var dismiss
 
     @State private var text: String = ""
@@ -367,6 +373,10 @@ struct TodoEditorSheet: View {
             return
         }
         dismiss()
+        ads.recordNaturalActionAndPresentInterstitialIfReady(
+            trigger: .contentSaved,
+            deferForSheetDismissal: true
+        )
     }
 }
 

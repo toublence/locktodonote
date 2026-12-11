@@ -11,6 +11,7 @@ struct TemplatePickerView: View {
     @EnvironmentObject private var environment: AppEnvironment
     @EnvironmentObject private var analytics: AnalyticsService
     @EnvironmentObject private var dashboard: DashboardCoordinator
+    @EnvironmentObject private var ads: AdService
     @Environment(\.palette) private var palette
 
     @State private var infoTemplate: LockScreenTemplate?
@@ -37,6 +38,11 @@ struct TemplatePickerView: View {
         .navigationTitle(appString(localized: "template.title", defaultValue: "Lock Screen template"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
+        .onAppear {
+            if !purchases.hasProFeatures {
+                ads.preloadRewardedAdIfNeeded()
+            }
+        }
         .sheet(item: $infoTemplate, onDismiss: {
             if let draft = pendingPaywallDraft {
                 pendingPaywallDraft = nil
@@ -70,6 +76,7 @@ struct TemplatePickerView: View {
         settingsStore.settings.template = resolved
         analytics.templateChanged(resolved.rawValue)
         dashboard.publish()
+        ads.recordNaturalActionAndPresentInterstitialIfReady(trigger: .templateApplied)
     }
 }
 
@@ -416,6 +423,9 @@ struct ProTemplateInfoSheet: View {
         .onAppear {
             environment.isProInfoPresented = true
             analytics.proInfoSheetViewed(template.rawValue)
+            if purchases.canWatchRewardedAd(for: template) {
+                ads.preloadRewardedAdIfNeeded()
+            }
         }
         .onDisappear {
             environment.isProInfoPresented = false

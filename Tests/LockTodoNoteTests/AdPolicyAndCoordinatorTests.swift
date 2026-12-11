@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UIKit
 
 @testable import LockTodoNote
 @testable import LockTodoNoteShared
@@ -11,11 +12,11 @@ struct AppOpenAdPolicyEvaluatorTests {
             isAdsEnabled: true,
             isEntitlementResolved: true,
             hasAdFreeAccess: false,
-            daysSinceInstall: 2,
+            daysSinceInstall: 0,
             isOnboardingActive: false,
-            hasFirstLockScreenActivated: true,
-            enteredBackgroundAt: now.addingTimeInterval(-5 * 60),
-            lastFullScreenAdDismissedAt: now.addingTimeInterval(-20 * 60),
+            hasFirstLockScreenActivated: false,
+            enteredBackgroundAt: now.addingTimeInterval(-90),
+            lastFullScreenAdDismissedAt: now.addingTimeInterval(-4 * 60),
             todayImpressionCount: 1,
             hasUsablePreloadedAd: true,
             isContentAlreadyInteractive: false,
@@ -35,43 +36,47 @@ struct AppOpenAdPolicyEvaluatorTests {
         #expect(AppOpenAdPolicyEvaluator.evaluate(ctx) == .skip(reason: "ad_free_entitlement"))
     }
 
-    @Test func blocksInstallDayZero() {
+    @Test func allowsInstallDayZeroOnceOnboardingCompletes() {
         var ctx = eligibleContext()
         ctx.daysSinceInstall = 0
-        #expect(AppOpenAdPolicyEvaluator.evaluate(ctx) == .skip(reason: "install_day"))
+        ctx.isOnboardingActive = false
+        #expect(AppOpenAdPolicyEvaluator.evaluate(ctx) == .show)
+
+        ctx.isOnboardingActive = true
+        #expect(AppOpenAdPolicyEvaluator.evaluate(ctx) == .skip(reason: "onboarding_active"))
     }
 
-    @Test func blocksBeforeFirstLockScreenActivation() {
+    @Test func allowsPresentationWithoutFirstLockScreenGate() {
         var ctx = eligibleContext()
         ctx.hasFirstLockScreenActivated = false
-        #expect(AppOpenAdPolicyEvaluator.evaluate(ctx) == .skip(reason: "before_first_lock_screen"))
+        #expect(AppOpenAdPolicyEvaluator.evaluate(ctx) == .show)
     }
 
-    @Test func blocksShortBackgroundDwellUnderFourMinutes() {
+    @Test func blocksShortBackgroundDwellUnderSixtySeconds() {
         var ctx = eligibleContext()
-        ctx.enteredBackgroundAt = ctx.now.addingTimeInterval(-239)
+        ctx.enteredBackgroundAt = ctx.now.addingTimeInterval(-59)
         #expect(AppOpenAdPolicyEvaluator.evaluate(ctx) == .skip(reason: "short_background_dwell"))
 
-        ctx.enteredBackgroundAt = ctx.now.addingTimeInterval(-240)
+        ctx.enteredBackgroundAt = ctx.now.addingTimeInterval(-60)
         #expect(AppOpenAdPolicyEvaluator.evaluate(ctx) == .show)
     }
 
-    @Test func enforcesFifteenMinuteCrossFormatCooldown() {
+    @Test func enforcesThreeMinuteCrossFormatCooldown() {
         let now = Date(timeIntervalSince1970: 1_800_500_000)
         var ctx = eligibleContext(now: now)
-        ctx.lastFullScreenAdDismissedAt = now.addingTimeInterval(-14 * 60)
-        #expect(AppOpenAdPolicyEvaluator.evaluate(ctx) == .skip(reason: "cooldown_15m"))
+        ctx.lastFullScreenAdDismissedAt = now.addingTimeInterval(-179)
+        #expect(AppOpenAdPolicyEvaluator.evaluate(ctx) == .skip(reason: "cooldown_3m"))
 
-        ctx.lastFullScreenAdDismissedAt = now.addingTimeInterval(-15 * 60)
+        ctx.lastFullScreenAdDismissedAt = now.addingTimeInterval(-180)
         #expect(AppOpenAdPolicyEvaluator.evaluate(ctx) == .show)
     }
 
-    @Test func enforcesDailyCapOfThree() {
+    @Test func enforcesDailyCapOfSix() {
         var ctx = eligibleContext()
-        ctx.todayImpressionCount = 3
+        ctx.todayImpressionCount = 6
         #expect(AppOpenAdPolicyEvaluator.evaluate(ctx) == .skip(reason: "daily_cap_reached"))
 
-        ctx.todayImpressionCount = 2
+        ctx.todayImpressionCount = 5
         #expect(AppOpenAdPolicyEvaluator.evaluate(ctx) == .show)
     }
 
@@ -109,6 +114,26 @@ struct AppOpenAdPolicyEvaluatorTests {
         #expect(AdPolicy.retryDelay(forFailureCount: 5) == nil, "Must stop retrying instead of looping forever")
     }
 
+    @Test func consentRetryBackoffIsExponentialAndCapped() {
+        #expect(AdPolicy.consentRetryDelay(forFailureCount: 0) == 0)
+        #expect(AdPolicy.consentRetryDelay(forFailureCount: 1) == 15)
+        #expect(AdPolicy.consentRetryDelay(forFailureCount: 2) == 45)
+        #expect(AdPolicy.consentRetryDelay(forFailureCount: 3) == 120)
+        #expect(AdPolicy.consentRetryDelay(forFailureCount: 4) == 300)
+        #expect(AdPolicy.consentRetryDelay(forFailureCount: 10) == 300)
+    }
+
+    @Test func adPolicyDefinesAllFourFormatsWithProductionAndTestIDs() {
+        #expect(AdPolicy.productionBannerUnitID == "ca-app-pub-6169297934919363/8606002846")
+        #expect(AdPolicy.testBannerUnitID == "ca-app-pub-3940256099942544/2435281174")
+        #expect(AdPolicy.productionInterstitialUnitID == "ca-app-pub-6169297934919363/2039180755")
+        #expect(AdPolicy.testInterstitialUnitID == "ca-app-pub-3940256099942544/4411468910")
+        #expect(AdPolicy.productionAppOpenUnitID == "ca-app-pub-6169297934919363/1667809967")
+        #expect(AdPolicy.appOpenMinBackgroundDwell == 60)
+        #expect(AdPolicy.fullScreenAdCooldown == 180)
+        #expect(AdPolicy.appOpenMaxDailyImpressions == 6)
+    }
+
     @Test func frequencyStoreTracksDailyImpressionsAndResetsNextDay() {
         let suite = "test.adfreq.\(UUID().uuidString)"
         defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
@@ -125,10 +150,173 @@ struct AppOpenAdPolicyEvaluatorTests {
     }
 }
 
+@Suite("Interstitial Ad policy evaluator")
+struct InterstitialAdPolicyEvaluatorTests {
+    private func eligibleContext(
+        trigger: InterstitialTrigger = .templateApplied,
+        saveCount: Int = 3,
+        now: Date = Date(timeIntervalSince1970: 1_800_500_000)
+    ) -> InterstitialAdPolicyInput {
+        InterstitialAdPolicyInput(
+            isAdsEnabled: true,
+            isEntitlementResolved: true,
+            hasAdFreeAccess: false,
+            isOnboardingActive: false,
+            hasCompletedFirstProtectedAction: true,
+            trigger: trigger,
+            contentSaveCountAfterFirstAction: saveCount,
+            lastFullScreenAdDismissedAt: now.addingTimeInterval(-4 * 60),
+            hasUsablePreloadedAd: true,
+            activeProtectionReason: nil,
+            now: now
+        )
+    }
+
+    @Test func protectsFirstSaveOrApplyAfterInstall() {
+        var ctx = eligibleContext(trigger: .templateApplied)
+        ctx.hasCompletedFirstProtectedAction = false
+        #expect(InterstitialAdPolicyEvaluator.evaluate(ctx) == .skip(reason: "first_action_protected"))
+    }
+
+    @Test func showsOnTemplateAndProfileApplyAfterFirstProtectedAction() {
+        #expect(InterstitialAdPolicyEvaluator.evaluate(eligibleContext(trigger: .templateApplied)) == .show)
+        #expect(InterstitialAdPolicyEvaluator.evaluate(eligibleContext(trigger: .layoutProfileApplied)) == .show)
+    }
+
+    @Test func showsEveryThirdContentSave() {
+        #expect(InterstitialAdPolicyEvaluator.evaluate(eligibleContext(trigger: .contentSaved, saveCount: 1)) == .skip(reason: "save_interval_not_reached"))
+        #expect(InterstitialAdPolicyEvaluator.evaluate(eligibleContext(trigger: .contentSaved, saveCount: 2)) == .skip(reason: "save_interval_not_reached"))
+        #expect(InterstitialAdPolicyEvaluator.evaluate(eligibleContext(trigger: .contentSaved, saveCount: 3)) == .show)
+        #expect(InterstitialAdPolicyEvaluator.evaluate(eligibleContext(trigger: .contentSaved, saveCount: 4)) == .skip(reason: "save_interval_not_reached"))
+        #expect(InterstitialAdPolicyEvaluator.evaluate(eligibleContext(trigger: .contentSaved, saveCount: 6)) == .show)
+    }
+
+    @Test func enforcesSharedThreeMinuteCooldownAndPreloadedOnlyRule() {
+        let now = Date(timeIntervalSince1970: 1_800_500_000)
+        var ctx = eligibleContext(now: now)
+        ctx.lastFullScreenAdDismissedAt = now.addingTimeInterval(-179)
+        #expect(InterstitialAdPolicyEvaluator.evaluate(ctx) == .skip(reason: "cooldown_3m"))
+
+        ctx.lastFullScreenAdDismissedAt = now.addingTimeInterval(-180)
+        ctx.hasUsablePreloadedAd = false
+        #expect(InterstitialAdPolicyEvaluator.evaluate(ctx) == .skip(reason: "ad_not_ready"))
+    }
+
+    @Test func blocksAdFreeAndOnboardingUsers() {
+        var ctx = eligibleContext()
+        ctx.hasAdFreeAccess = true
+        #expect(InterstitialAdPolicyEvaluator.evaluate(ctx) == .skip(reason: "ad_free_entitlement"))
+
+        ctx = eligibleContext()
+        ctx.isOnboardingActive = true
+        #expect(InterstitialAdPolicyEvaluator.evaluate(ctx) == .skip(reason: "onboarding_active"))
+    }
+
+    @Test func frequencyStorePersistsFirstActionProtectionAndSaveCount() {
+        let suite = "test.interstitial.freq.\(UUID().uuidString)"
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
+        let store = AdFrequencyStore(store: AppGroupStore(suiteName: suite))
+
+        #expect(!store.hasCompletedFirstProtectedAction)
+        store.markFirstProtectedActionCompleted()
+        #expect(store.hasCompletedFirstProtectedAction)
+        #expect(store.incrementContentSaveCount() == 1)
+        #expect(store.incrementContentSaveCount() == 2)
+        #expect(store.incrementContentSaveCount() == 3)
+        #expect(store.contentSaveCountAfterFirstAction == 3)
+    }
+}
+
+@Suite("Live Activity foreground guard and payload budget", .serialized)
+@MainActor
+struct LiveActivityGuardTests {
+    @Test func startDefersWhenAppIsNotForegroundActive() async {
+        let suite = "test.liveactivity.fg.\(UUID().uuidString)"
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
+        let store = AppGroupStore(suiteName: suite)
+        let service = LiveActivityService(
+            store: store,
+            applicationStateProvider: { .background },
+            activitiesEnabledProvider: { true }
+        )
+        let snapshot = DashboardComposer(strings: .current).compose(
+            cards: [],
+            selectedDate: Date(),
+            settings: LockScreenSettings(),
+            privacyMode: .full,
+            now: Date()
+        )
+
+        do {
+            try await service.start(snapshot: snapshot, isPro: false)
+            Issue.record("Expected deferredUntilForeground when app is not .active")
+        } catch let error as LiveActivityService.LiveActivityError {
+            #expect(error == .deferredUntilForeground)
+            #expect(service.hasPendingStartRequest)
+        } catch {
+            Issue.record("Unexpected error: \(error)")
+        }
+    }
+
+    @Test func startRoutesToWidgetFallbackWhenActivitiesAreDisabled() async {
+        let suite = "test.liveactivity.disabled.\(UUID().uuidString)"
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
+        let store = AppGroupStore(suiteName: suite)
+        let service = LiveActivityService(
+            store: store,
+            applicationStateProvider: { .active },
+            activitiesEnabledProvider: { false }
+        )
+        let snapshot = DashboardComposer(strings: .current).compose(
+            cards: [],
+            selectedDate: Date(),
+            settings: LockScreenSettings(),
+            privacyMode: .full,
+            now: Date()
+        )
+
+        #expect(!service.isSupportedAndEnabled)
+        do {
+            try await service.start(snapshot: snapshot, isPro: false)
+            Issue.record("Expected disabledInSettings when Live Activities are disabled")
+        } catch let error as LiveActivityService.LiveActivityError {
+            #expect(error == .disabledInSettings)
+            #expect(error.requiresWidgetFallback)
+            #expect(!service.hasPendingStartRequest)
+        } catch {
+            Issue.record("Unexpected error: \(error)")
+        }
+    }
+
+    @Test func contentStateSanitizerEnforces4KBBudget() {
+        let longText = String(repeating: "가나다라마바사아자차카타파하", count: 400)
+        let todos = (0..<20).map { GlanceTodoState(id: "todo-\($0)", text: "Task \($0): \(longText)", isDone: false) }
+        let memos = (0..<10).map { GlanceMemoState(id: "memo-\($0)", title: longText, bodyPreview: longText) }
+        let state = DashboardActivityState(
+            calendarTitle: longText,
+            calendarText: longText,
+            itemDateIds: (1...60).map { String(format: "2026-12-%02d", $0) },
+            todayTitle: longText,
+            todayText: longText,
+            memoTitle: longText,
+            memoText: longText,
+            memoItems: memos,
+            todoItems: todos,
+            doneCount: 0,
+            totalCount: 20,
+            ddayMemo: longText
+        )
+
+        let sanitized = state.sanitizedForLiveActivity()
+        #expect(sanitized.encodedByteCount() <= DashboardActivityState.maxPayloadBytes)
+        #expect(sanitized.encodedByteCount() < 4_096)
+    }
+}
+
 @Suite("Monetization & Ad Analytics full event contract", .serialized)
 @MainActor
 struct MonetizationAnalyticsContractTests {
-    @Test func allSection13RewardedAndAppOpenEventsLogWithWithin25Parameters() {
+    @Test func allFourAdFormatsLogWithWithin25Parameters() {
         let suite = "test.monetization.analytics.\(UUID().uuidString)"
         defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
         let backend = RecordingAnalyticsBackend()
@@ -160,7 +348,23 @@ struct MonetizationAnalyticsContractTests {
         service.appOpenAdImpression(requestId: "ao1", dailyCount: 1, adapterName: "GADMAdapterGoogle")
         service.appOpenAdPaid(requestId: "ao1", value: 0.005, currency: "USD", precision: 2, adapterName: "GADMAdapterGoogle")
         service.appOpenAdDismissed(requestId: "ao1", impressionRecorded: true)
-        service.appOpenAdSkipped(reason: "cooldown_15m")
+        service.appOpenAdSkipped(reason: "cooldown_3m")
+
+        service.interstitialAdRequest(requestId: "in1", consentState: 3)
+        service.interstitialAdLoaded(requestId: "in1", loadDurationMs: 280, adapterName: "GADMAdapterGoogle", consentState: 3)
+        service.interstitialAdLoadFailed(requestId: "in2", loadDurationMs: 850, errorCode: 1, errorDomain: "com.google.admob", reason: "no_fill", consentState: 3)
+        service.interstitialAdShowAttempt(entryPoint: "template_applied", requestId: "in1", adapterName: "GADMAdapterGoogle")
+        service.interstitialAdShowFailed(entryPoint: "template_applied", requestId: "in1", errorCode: 5, errorDomain: "com.google.admob", reason: "can_present_failed")
+        service.interstitialAdImpression(entryPoint: "template_applied", requestId: "in1", adapterName: "GADMAdapterGoogle")
+        service.interstitialAdPaid(entryPoint: "template_applied", requestId: "in1", value: 0.012, currency: "USD", precision: 2, adapterName: "GADMAdapterGoogle")
+        service.interstitialAdDismissed(entryPoint: "template_applied", requestId: "in1", impressionRecorded: true)
+        service.interstitialAdSkipped(entryPoint: "content_saved", reason: "save_interval_not_reached")
+
+        service.bannerAdLoaded(requestId: "bn1", adapterName: "GADMAdapterGoogle")
+        service.bannerAdLoadFailed(requestId: "bn2", errorCode: 1, errorDomain: "com.google.admob", reason: "no_fill")
+        service.bannerAdImpression(requestId: "bn1", adapterName: "GADMAdapterGoogle")
+        service.bannerAdPaid(requestId: "bn1", value: 0.001, currency: "USD", precision: 2, adapterName: "GADMAdapterGoogle")
+
         service.adConsentFailed(errorCode: 4, stage: "request_consent_info_update")
 
         service.firstLockScreenActivated(templateId: "calendarItems", source: "app")
@@ -179,6 +383,10 @@ struct MonetizationAnalyticsContractTests {
             "app_open_ad_request", "app_open_ad_loaded", "app_open_ad_load_failed",
             "app_open_ad_show_attempt", "app_open_ad_show_failed", "app_open_ad_impression",
             "app_open_ad_paid", "app_open_ad_dismissed", "app_open_ad_skipped",
+            "interstitial_ad_request", "interstitial_ad_loaded", "interstitial_ad_load_failed",
+            "interstitial_ad_show_attempt", "interstitial_ad_show_failed", "interstitial_ad_impression",
+            "interstitial_ad_paid", "interstitial_ad_dismissed", "interstitial_ad_skipped",
+            "banner_ad_loaded", "banner_ad_load_failed", "banner_ad_impression", "banner_ad_paid",
             "ad_consent_failed",
             "first_lock_screen_activated", "photo_quick_action_used",
             "trial_started", "trial_converted",

@@ -72,11 +72,14 @@ struct GlanceCardTimelineProvider: TimelineProvider {
       defaults.synchronize()
     }
     #endif
-    AppGroupStore().enqueueAnalyticsEvent(
-      name: "widget_timeline_requested",
-      parameters: analyticsParameters(from: dashboard, source: "widget", result: "success")
-    )
     let store = AppGroupStore()
+    if store.shouldRecordWidgetTimelineRequest(on: now) {
+      store.enqueueAnalyticsEvent(
+        name: "widget_timeline_requested",
+        parameters: analyticsParameters(from: dashboard, source: "widget", result: "success"),
+        createdAt: now
+      )
+    }
     let schedule = (try? SmartLockScreenSchedule.load(store: store)) ?? SmartLockScreenSchedule()
     var dates = Set(schedule.transitionDates(after: now))
     dates.insert(startOfTomorrow)

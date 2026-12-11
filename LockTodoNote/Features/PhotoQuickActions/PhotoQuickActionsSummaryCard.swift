@@ -173,6 +173,11 @@ struct PhotoQuickActionsSummaryCard: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             revision += 1
         }
+        .onAppear {
+            if !hasPro && purchases.canWatchRewardedAd(for: .photoQuickActions) {
+                ads.preloadRewardedAdIfNeeded()
+            }
+        }
         .onDisappear {
             ads.screenDidDisappear(screenToken: screenToken)
         }

@@ -347,6 +347,9 @@ struct PhotoQuickActionsSettingsView: View {
             .onAppear {
                 ads.setPhotoQuickActionActive(true)
                 load()
+                if !hasPro && purchases.canWatchRewardedAd(for: .photoQuickActions) {
+                    ads.preloadRewardedAdIfNeeded()
+                }
             }
             .onDisappear {
                 ads.setPhotoQuickActionActive(false)

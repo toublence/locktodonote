@@ -78,6 +78,9 @@ struct PaywallView: View {
         }
         .onAppear {
             ads.setPaywallActive(true)
+            if !purchases.hasPaidEntitlement && !purchases.hasStarterTrial {
+                ads.preloadRewardedAdIfNeeded()
+            }
         }
         .task {
             if !didLogPaywallSeen {

@@ -75,7 +75,7 @@ final class AnalyticsService: ObservableObject {
             "settings", "paywall", "display", "top_control", "today_tab", "automatic",
             "automatic_sync", "os_configuration", "candidate_calculation", "queue_merge",
             "activation", "memo_editor", "todo_editor", "notification",
-            "rewarded_ad", "app_open", "photo_quick_actions", "pro_info_sheet", "ad_pass_banner"
+            "rewarded_ad", "app_open", "banner", "interstitial", "photo_quick_actions", "pro_info_sheet", "ad_pass_banner"
         ]
         for key in ["source", "entry_source", "surface", "action_origin"] {
             if let value = merged[key] as? String, !allowedSources.contains(value) { merged[key] = "unknown" }
@@ -585,8 +585,14 @@ final class AnalyticsService: ObservableObject {
         errorDomain: String? = nil,
         reason: String? = nil
     ) -> [String: Any] {
+        let source: String = switch format {
+        case "rewarded": "rewarded_ad"
+        case "banner": "banner"
+        case "interstitial": "interstitial"
+        default: "app_open"
+        }
         var params: [String: Any] = [
-            "source": format == "rewarded" ? "rewarded_ad" : "app_open",
+            "source": source,
             "ad_format": format,
             "ad_unit": unitID,
             "ad_request_id": requestId,
@@ -951,6 +957,189 @@ final class AnalyticsService: ObservableObject {
             "entitlement_state": entitlementState,
             "result": "skipped",
         ])
+    }
+
+    // MARK: Interstitial Ad events
+
+    func interstitialAdRequest(requestId: String, consentState: Int?) {
+        var params = baseAdParameters(
+            format: "interstitial",
+            unitID: AdPolicy.interstitialUnitID,
+            requestId: requestId,
+            entryPoint: AdPolicy.defaultInterstitialPlacement,
+            consentState: consentState
+        )
+        params["result"] = "requested"
+        log("interstitial_ad_request", params)
+    }
+
+    func interstitialAdLoaded(requestId: String, loadDurationMs: Int, adapterName: String?, consentState: Int?) {
+        var params = baseAdParameters(
+            format: "interstitial",
+            unitID: AdPolicy.interstitialUnitID,
+            requestId: requestId,
+            entryPoint: AdPolicy.defaultInterstitialPlacement,
+            consentState: consentState,
+            adapterName: adapterName,
+            loadDurationMs: loadDurationMs
+        )
+        params["result"] = "success"
+        log("interstitial_ad_loaded", params)
+    }
+
+    func interstitialAdLoadFailed(requestId: String, loadDurationMs: Int, errorCode: Int?, errorDomain: String?, reason: String, consentState: Int?) {
+        var params = baseAdParameters(
+            format: "interstitial",
+            unitID: AdPolicy.interstitialUnitID,
+            requestId: requestId,
+            entryPoint: AdPolicy.defaultInterstitialPlacement,
+            consentState: consentState,
+            loadDurationMs: loadDurationMs,
+            errorCode: errorCode,
+            errorDomain: errorDomain,
+            reason: reason
+        )
+        params["result"] = "fail"
+        log("interstitial_ad_load_failed", params)
+    }
+
+    func interstitialAdShowAttempt(entryPoint: String, requestId: String, adapterName: String?) {
+        var params = baseAdParameters(
+            format: "interstitial",
+            unitID: AdPolicy.interstitialUnitID,
+            requestId: requestId,
+            entryPoint: entryPoint,
+            adapterName: adapterName
+        )
+        params["result"] = "attempt"
+        log("interstitial_ad_show_attempt", params)
+    }
+
+    func interstitialAdShowFailed(entryPoint: String, requestId: String, errorCode: Int?, errorDomain: String?, reason: String) {
+        var params = baseAdParameters(
+            format: "interstitial",
+            unitID: AdPolicy.interstitialUnitID,
+            requestId: requestId,
+            entryPoint: entryPoint,
+            errorCode: errorCode,
+            errorDomain: errorDomain,
+            reason: reason
+        )
+        params["result"] = "fail"
+        log("interstitial_ad_show_failed", params)
+    }
+
+    func interstitialAdImpression(entryPoint: String, requestId: String, adapterName: String?) {
+        var params = baseAdParameters(
+            format: "interstitial",
+            unitID: AdPolicy.interstitialUnitID,
+            requestId: requestId,
+            entryPoint: entryPoint,
+            adapterName: adapterName
+        )
+        params["result"] = "success"
+        log("interstitial_ad_impression", params)
+    }
+
+    /// Custom ILAR telemetry event for Interstitial Ad. Distinct from Firebase's automatic `ad_impression`.
+    func interstitialAdPaid(entryPoint: String, requestId: String, value: Decimal, currency: String, precision: Int, adapterName: String?) {
+        let doubleValue = NSDecimalNumber(decimal: value).doubleValue
+        var params = baseAdParameters(
+            format: "interstitial",
+            unitID: AdPolicy.interstitialUnitID,
+            requestId: requestId,
+            entryPoint: entryPoint,
+            adapterName: adapterName
+        )
+        params["value"] = doubleValue
+        params["value_micros"] = Int64((doubleValue * 1_000_000).rounded())
+        params["currency"] = currency
+        params["precision"] = precision
+        params["is_revenue_event"] = 0
+        params["result"] = "success"
+        log("interstitial_ad_paid", params)
+    }
+
+    func interstitialAdDismissed(entryPoint: String, requestId: String, impressionRecorded: Bool) {
+        var params = baseAdParameters(
+            format: "interstitial",
+            unitID: AdPolicy.interstitialUnitID,
+            requestId: requestId,
+            entryPoint: entryPoint
+        )
+        params["impression_recorded"] = impressionRecorded ? 1 : 0
+        params["result"] = "dismissed"
+        log("interstitial_ad_dismissed", params)
+    }
+
+    func interstitialAdSkipped(entryPoint: String, reason: String) {
+        log("interstitial_ad_skipped", [
+            "source": "interstitial",
+            "ad_format": "interstitial",
+            "entry_point": String(entryPoint.prefix(64)),
+            "reason": String(reason.prefix(64)),
+            "entitlement_state": entitlementState,
+            "result": "skipped",
+        ])
+    }
+
+    // MARK: Banner Ad events
+
+    func bannerAdLoaded(requestId: String, adapterName: String?) {
+        var params = baseAdParameters(
+            format: "banner",
+            unitID: AdPolicy.bannerUnitID,
+            requestId: requestId,
+            entryPoint: AdPolicy.bannerPlacement,
+            adapterName: adapterName
+        )
+        params["result"] = "success"
+        log("banner_ad_loaded", params)
+    }
+
+    func bannerAdLoadFailed(requestId: String, errorCode: Int?, errorDomain: String?, reason: String) {
+        var params = baseAdParameters(
+            format: "banner",
+            unitID: AdPolicy.bannerUnitID,
+            requestId: requestId,
+            entryPoint: AdPolicy.bannerPlacement,
+            errorCode: errorCode,
+            errorDomain: errorDomain,
+            reason: reason
+        )
+        params["result"] = "fail"
+        log("banner_ad_load_failed", params)
+    }
+
+    func bannerAdImpression(requestId: String, adapterName: String?) {
+        var params = baseAdParameters(
+            format: "banner",
+            unitID: AdPolicy.bannerUnitID,
+            requestId: requestId,
+            entryPoint: AdPolicy.bannerPlacement,
+            adapterName: adapterName
+        )
+        params["result"] = "success"
+        log("banner_ad_impression", params)
+    }
+
+    /// Custom ILAR telemetry event for Banner Ad. Distinct from Firebase's automatic `ad_impression`.
+    func bannerAdPaid(requestId: String, value: Decimal, currency: String, precision: Int, adapterName: String?) {
+        let doubleValue = NSDecimalNumber(decimal: value).doubleValue
+        var params = baseAdParameters(
+            format: "banner",
+            unitID: AdPolicy.bannerUnitID,
+            requestId: requestId,
+            entryPoint: AdPolicy.bannerPlacement,
+            adapterName: adapterName
+        )
+        params["value"] = doubleValue
+        params["value_micros"] = Int64((doubleValue * 1_000_000).rounded())
+        params["currency"] = currency
+        params["precision"] = precision
+        params["is_revenue_event"] = 0
+        params["result"] = "success"
+        log("banner_ad_paid", params)
     }
 
     func adConsentFailed(errorCode: Int, stage: String) {

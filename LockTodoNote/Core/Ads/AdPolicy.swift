@@ -2,12 +2,20 @@ import Foundation
 
 /// Central advertising configuration for LockTodoNote.
 ///
-/// Only two ad formats are permitted in this app:
-/// 1. App Open Ad (retention-safe foreground return only, no waiting cover)
-/// 2. Rewarded Ad (opt-in 24-hour Pro Ad Pass)
-///
-/// Rewarded Interstitial, Interstitial, Banner, and Native formats are intentionally excluded.
+/// Four AdMob formats are enabled for free users (`!hasAdFreeAccess`):
+/// 1. Anchored Adaptive Banner (bottom of main tabs, hidden during protected flows)
+/// 2. Interstitial Ad (natural completion moments, preloaded-only, 180s shared cooldown)
+/// 3. App Open Ad (foreground return after onboarding, 60s dwell, 180s shared cooldown)
+/// 4. Rewarded Ad (opt-in 24-hour Pro Ad Pass, on-demand preloaded on eligible screens)
 enum AdPolicy {
+    static let productionBannerUnitID = "ca-app-pub-6169297934919363/8606002846"
+    /// Google's official iOS Adaptive Banner test ad unit ID.
+    static let testBannerUnitID = "ca-app-pub-3940256099942544/2435281174"
+
+    static let productionInterstitialUnitID = "ca-app-pub-6169297934919363/2039180755"
+    /// Google's official iOS Interstitial test ad unit ID.
+    static let testInterstitialUnitID = "ca-app-pub-3940256099942544/4411468910"
+
     static let productionAppOpenUnitID = "ca-app-pub-6169297934919363/1667809967"
     /// Google's official iOS App Open test ad unit ID.
     static let testAppOpenUnitID = "ca-app-pub-3940256099942544/5575463023"
@@ -50,19 +58,27 @@ enum AdPolicy {
     @MainActor static var qaTestDeviceVerified = false
     @MainActor static var qaPresentationBlocked: Bool { usesProductionUnitsForQA && !qaTestDeviceVerified }
     static var isTest: Bool { !usesProductionUnitsForQA }
+    static var bannerUnitID: String { usesProductionUnitsForQA ? productionBannerUnitID : testBannerUnitID }
+    static var interstitialUnitID: String { usesProductionUnitsForQA ? productionInterstitialUnitID : testInterstitialUnitID }
     static var appOpenUnitID: String { usesProductionUnitsForQA ? productionAppOpenUnitID : testAppOpenUnitID }
     static var rewardedUnitID: String? { usesProductionUnitsForQA ? productionRewardedUnitID : testRewardedUnitID }
     #else
     static let isTest = false
+    static let bannerUnitID = productionBannerUnitID
+    static let interstitialUnitID = productionInterstitialUnitID
     static let appOpenUnitID = productionAppOpenUnitID
     static var rewardedUnitID: String? { productionRewardedUnitID }
     #endif
 
+    static let bannerPlacement = "main_tab_bottom"
+    static let defaultInterstitialPlacement = "natural_completion"
     static let appOpenPlacement = "app_open"
     static let defaultRewardedPlacement = "paywall"
 
     /// Google invalidates a loaded App Open Ad after 4 hours.
     static let appOpenLifetime: TimeInterval = 4 * 60 * 60
+    /// Google invalidates a loaded Interstitial Ad after 1 hour; use a 55-minute safety margin.
+    static let interstitialLifetime: TimeInterval = 55 * 60
     /// Google invalidates a loaded Rewarded Ad after 1 hour; use a 55-minute safety margin.
     static let rewardedLifetime: TimeInterval = 55 * 60
     /// Maximum time the Rewarded Ad loading overlay waits before timing out cleanly.
@@ -73,12 +89,14 @@ enum AdPolicy {
     /// Bounded wait for SDK / UMP readiness during a user-triggered rewarded ad request.
     static let sdkReadinessTimeout: TimeInterval = 4
 
-    /// Retention-safe App Open Ad rules.
-    static let appOpenMinBackgroundDwell: TimeInterval = 4 * 60
-    /// Minimum cooldown after ANY full-screen ad dismissal (App Open or Rewarded).
-    static let fullScreenAdCooldown: TimeInterval = 15 * 60
+    /// Retention-safe App Open & Interstitial Ad rules.
+    static let appOpenMinBackgroundDwell: TimeInterval = 60
+    /// Minimum cooldown after ANY full-screen ad dismissal (App Open, Interstitial, or Rewarded).
+    static let fullScreenAdCooldown: TimeInterval = 3 * 60
     /// Maximum App Open Ad impressions per calendar day.
-    static let appOpenMaxDailyImpressions = 3
+    static let appOpenMaxDailyImpressions = 6
+    /// Show an interstitial every N todo/memo saves after the first protected action.
+    static let interstitialSaveInterval = 3
     /// Ignore foreground transitions emitted directly by a full-screen ad dismissal.
     static let postDismissForegroundSuppression: TimeInterval = 5
     /// Brief grace period after closing PhotosPicker so returning from system photos never triggers App Open Ad.
@@ -86,10 +104,19 @@ enum AdPolicy {
 
     /// Cap automatic preload retries with exponential backoff; never loop infinitely.
     static let automaticRetryDelays: [TimeInterval] = [5, 15, 45, 120]
+    /// Exponential backoff for UMP consent info update failures; caps at 5 minutes so transient
+    /// network failures recover on subsequent foreground returns.
+    static let consentRetryDelays: [TimeInterval] = [15, 45, 120, 300]
 
     static func retryDelay(forFailureCount failures: Int) -> TimeInterval? {
         guard failures >= 1, failures <= automaticRetryDelays.count else { return nil }
         return automaticRetryDelays[failures - 1]
+    }
+
+    static func consentRetryDelay(forFailureCount failures: Int) -> TimeInterval {
+        guard failures >= 1 else { return 0 }
+        let index = min(failures - 1, consentRetryDelays.count - 1)
+        return consentRetryDelays[index]
     }
 
     /// Always true in Release. Debug builds disable test ads during standard UI tests

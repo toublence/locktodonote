@@ -1,6 +1,7 @@
 import ActivityKit
 import Foundation
 import LockTodoNoteShared
+import UIKit
 
 /// Starts, refreshes, and ends the Lock Screen card.
 ///
@@ -13,12 +14,46 @@ final class LiveActivityService: ObservableObject {
     static let activityDuration: TimeInterval = 8 * 60 * 60
 
     @Published private(set) var state: ActivityState = .notStarted
+    @Published private(set) var hasPendingStartRequest = false
 
     private let store: AppGroupStore
+    private let applicationStateProvider: @MainActor () -> UIApplication.State
+    private let activitiesEnabledProvider: @MainActor () -> Bool
+    private var pendingStartRequest: (snapshot: DashboardSnapshot, isPro: Bool)?
 
-    init(store: AppGroupStore = AppGroupStore()) {
+    init(
+        store: AppGroupStore = AppGroupStore(),
+        applicationStateProvider: @escaping @MainActor () -> UIApplication.State = { UIApplication.shared.applicationState },
+        activitiesEnabledProvider: (@MainActor () -> Bool)? = nil
+    ) {
         self.store = store
+        self.applicationStateProvider = applicationStateProvider
+        self.activitiesEnabledProvider = activitiesEnabledProvider ?? {
+            if #available(iOS 16.2, *) {
+                return ActivityAuthorizationInfo().areActivitiesEnabled
+            }
+            return false
+        }
         refreshState()
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleDidBecomeActive),
+            name: UIApplication.didBecomeActiveNotification,
+            object: nil
+        )
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
+
+    var isForegroundActive: Bool {
+        applicationStateProvider() == .active
+    }
+
+    var isSupportedAndEnabled: Bool {
+        guard #available(iOS 16.2, *) else { return false }
+        return activitiesEnabledProvider()
     }
 
     enum ActivityState: Equatable {
@@ -57,9 +92,10 @@ final class LiveActivityService: ObservableObject {
         }
     }
 
-    enum LiveActivityError: LocalizedError {
+    enum LiveActivityError: LocalizedError, Equatable {
         case unsupportedOSVersion
         case disabledInSettings
+        case deferredUntilForeground
         case startFailed(String)
 
         var errorDescription: String? {
@@ -72,6 +108,8 @@ final class LiveActivityService: ObservableObject {
                 appString(localized: "liveActivity.disabled",
                     defaultValue: "Live Activities are turned off for LockTodoNote in Settings."
                 )
+            case .deferredUntilForeground:
+                nil
             case .startFailed(let detail):
                 detail
             }
@@ -82,7 +120,15 @@ final class LiveActivityService: ObservableObject {
             switch self {
             case .unsupportedOSVersion: "unsupported_os"
             case .disabledInSettings: "activities_disabled"
+            case .deferredUntilForeground: "not_foreground"
             case .startFailed: "request_failed"
+            }
+        }
+
+        var requiresWidgetFallback: Bool {
+            switch self {
+            case .unsupportedOSVersion, .disabledInSettings: true
+            case .deferredUntilForeground, .startFailed: false
             }
         }
     }
@@ -96,24 +142,79 @@ final class LiveActivityService: ObservableObject {
 
     // MARK: - Lifecycle
 
-    /// Publishes the snapshot and starts a fresh activity, replacing any
-    /// existing one so a stale card can never linger alongside a new one.
+    /// Queues a start request to run automatically when the app returns to `.active`.
+    func enqueuePendingStart(snapshot: DashboardSnapshot, isPro: Bool) {
+        store.saveDashboardState(snapshot.dictionary(isPro: isPro))
+        pendingStartRequest = (snapshot: snapshot, isPro: isPro)
+        hasPendingStartRequest = true
+    }
+
+    @objc private func handleDidBecomeActive() {
+        Task { [weak self] in
+            await self?.flushPendingStartIfNeeded()
+        }
+    }
+
+    /// Executes any deferred start request once the app is back in `.active`.
+    func flushPendingStartIfNeeded() async {
+        guard isForegroundActive, isSupportedAndEnabled, let pending = pendingStartRequest else { return }
+        pendingStartRequest = nil
+        hasPendingStartRequest = false
+        try? await start(snapshot: pending.snapshot, isPro: pending.isPro)
+    }
+
+    /// Publishes the snapshot and updates an already-active Live Activity, or
+    /// starts a fresh one when none is active and the app is in `.active`.
     func start(snapshot: DashboardSnapshot, isPro: Bool) async throws {
-        guard #available(iOS 16.2, *) else { throw LiveActivityError.unsupportedOSVersion }
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+        guard #available(iOS 16.2, *) else {
+            refreshState()
+            throw LiveActivityError.unsupportedOSVersion
+        }
+        guard activitiesEnabledProvider() else {
+            pendingStartRequest = nil
+            hasPendingStartRequest = false
+            refreshState()
             throw LiveActivityError.disabledInSettings
         }
 
+        store.saveDashboardState(snapshot.dictionary(isPro: isPro))
+
+        let sanitizedState = GlanceDashboardAttributes.ContentState(snapshot: snapshot).sanitizedForLiveActivity()
+        let existingActivities = Activity<GlanceDashboardAttributes>.activities
+        let activeActivities = existingActivities.filter { $0.activityState == .active }
+        if !activeActivities.isEmpty {
+            store.defaults?.set(false, forKey: FlutterPreferenceKeys.explicitlyStoppedLiveActivity)
+            pendingStartRequest = nil
+            hasPendingStartRequest = false
+            let content = ActivityContent(state: sanitizedState, staleDate: staleDate())
+            for activity in activeActivities {
+                await activity.update(content)
+            }
+            for stale in existingActivities where stale.activityState != .active {
+                await stale.end(nil, dismissalPolicy: .immediate)
+            }
+            refreshState()
+            return
+        }
+
+        // ActivityKit rejects Activity.request when the app is not foreground `.active`.
+        // Defer safely until didBecomeActive instead of failing with visibility errors.
+        guard isForegroundActive else {
+            enqueuePendingStart(snapshot: snapshot, isPro: isPro)
+            throw LiveActivityError.deferredUntilForeground
+        }
+
+        pendingStartRequest = nil
+        hasPendingStartRequest = false
         await endAll()
         store.defaults?.set(false, forKey: FlutterPreferenceKeys.explicitlyStoppedLiveActivity)
         store.defaults?.removeObject(forKey: AppGroupKeys.liveActivityStartedAt)
-        store.saveDashboardState(snapshot.dictionary(isPro: isPro))
 
         do {
             _ = try Activity.request(
                 attributes: GlanceDashboardAttributes(),
                 content: ActivityContent(
-                    state: .init(snapshot: snapshot),
+                    state: sanitizedState,
                     staleDate: staleDate()
                 ),
                 pushType: nil
@@ -135,13 +236,13 @@ final class LiveActivityService: ObservableObject {
     func update(snapshot: DashboardSnapshot, isPro: Bool) async {
         guard #available(iOS 16.2, *) else { return }
         store.saveDashboardState(snapshot.dictionary(isPro: isPro))
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        guard activitiesEnabledProvider() else { return }
 
         let activities = Activity<GlanceDashboardAttributes>.activities
         guard !activities.isEmpty else { return }
 
         let content = ActivityContent(
-            state: GlanceDashboardAttributes.ContentState(snapshot: snapshot),
+            state: GlanceDashboardAttributes.ContentState(snapshot: snapshot).sanitizedForLiveActivity(),
             staleDate: staleDate()
         )
         for activity in activities {
@@ -173,7 +274,7 @@ final class LiveActivityService: ObservableObject {
             state = .unsupported(reason: "os")
             return
         }
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+        guard activitiesEnabledProvider() else {
             state = .unsupported(reason: "disabled")
             return
         }

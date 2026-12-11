@@ -11,11 +11,10 @@ struct OnboardingView: View {
     @EnvironmentObject private var analytics: AnalyticsService
     @EnvironmentObject private var liveActivity: LiveActivityService
     @Environment(\.palette) private var palette
-    @Environment(\.openURL) private var openURL
 
     let onFinish: () -> Void
 
-    @State private var step: Step = .intro
+    @State private var step: Step = .firstTodo
     @State private var todoText = ""
     @State private var startError: String?
     @State private var isStarting = false
@@ -24,17 +23,13 @@ struct OnboardingView: View {
     @FocusState private var isTodoFieldFocused: Bool
 
     enum Step: Int, CaseIterable {
-        case intro
         case firstTodo
         case activate
-        case quickAdd
 
         var analyticsName: String {
             switch self {
-            case .intro: "intro"
             case .firstTodo: "first_todo"
             case .activate: "activate"
-            case .quickAdd: "quick_add"
             }
         }
     }
@@ -65,9 +60,6 @@ struct OnboardingView: View {
         }
         .onChange(of: step) { newStep in
             analytics.onboardingStepViewed(step: newStep.analyticsName, index: newStep.rawValue + 1)
-            if newStep == .quickAdd {
-                analytics.quickAddOnboardingSeen()
-            }
         }
         .alert(
             startError ?? "",
@@ -107,23 +99,9 @@ struct OnboardingView: View {
     @ViewBuilder
     private var content: some View {
         switch step {
-        case .intro:
-            StepShell(
-                symbol: "lock.iphone",
-                title: appString(localized: "onboarding.intro.title",
-                    defaultValue: "Your day, on your Lock Screen"
-                ),
-                message: appString(localized: "onboarding.intro.message",
-                    defaultValue: "See today's todos and memos without unlocking, and check them off right there."
-                )
-            ) {
-                DashboardPreviewCard(snapshot: onboardingExampleSnapshot)
-                    .padding(.horizontal, 24)
-            }
-
         case .firstTodo:
             StepShell(
-                symbol: "checklist",
+                symbol: "lock.iphone",
                 title: appString(localized: "onboarding.firstTodo.title",
                     defaultValue: "What's one thing for today?"
                 ),
@@ -131,6 +109,8 @@ struct OnboardingView: View {
                     defaultValue: "Start with something small. You can add more later."
                 )
             ) {
+                DashboardPreviewCard(snapshot: liveOnboardingPreviewSnapshot)
+                    .padding(.horizontal, 24)
                 TextField(
                     appString(localized: "onboarding.firstTodo.placeholder", defaultValue: "e.g. Call the clinic"),
                     text: $todoText
@@ -170,19 +150,6 @@ struct OnboardingView: View {
                 }
                 .font(.subheadline)
             }
-
-        case .quickAdd:
-            StepShell(
-                symbol: "bolt.badge.automatic",
-                title: appString(localized: "onboarding.quickAdd.title", defaultValue: "잠금화면에서 바로 추가하기"),
-                message: appString(
-                    localized: "onboarding.quickAdd.message",
-                    defaultValue: "단축어를 잠금화면 버튼이나 액션 버튼에 등록하면, 앱을 열지 않고 어디서든 할 일과 메모를 추가할 수 있어요."
-                )
-            ) {
-                QuickAddFlowPreviewCard()
-                    .padding(.horizontal, 24)
-            }
         }
     }
 
@@ -205,16 +172,10 @@ struct OnboardingView: View {
             .opacity(isPrimaryDisabled ? 0.5 : 1)
             .accessibilityIdentifier("onboarding.primary")
 
-            if step == .activate || step == .quickAdd {
-                Button(step == .activate && activationSucceeded
-                    ? bilingualString(korean: "오늘로 이동", english: "Go to Today")
-                    : appString(localized: "onboarding.later", defaultValue: "Maybe later")) {
-                    if step == .activate && !activationSucceeded {
-                        step = .quickAdd
-                    } else {
-                        analytics.onboardingComplete(skipped: false)
-                        onFinish()
-                    }
+            if step == .activate && !activationSucceeded {
+                Button(appString(localized: "onboarding.later", defaultValue: "Maybe later")) {
+                    analytics.onboardingComplete(skipped: false)
+                    onFinish()
                 }
                 .font(.subheadline)
                 .foregroundStyle(palette.textSecondary)
@@ -227,14 +188,12 @@ struct OnboardingView: View {
 
     private var primaryTitle: String {
         switch step {
-        case .intro: appString(localized: "onboarding.start", defaultValue: "Get started")
-        case .firstTodo: appString(localized: "common.next", defaultValue: "Next")
+        case .firstTodo:
+            appString(localized: "common.next", defaultValue: "Next")
         case .activate:
             activationSucceeded
-                ? appString(localized: "common.next", defaultValue: "Next")
+                ? bilingualString(korean: "오늘로 이동", english: "Go to Today")
                 : appString(localized: "liveActivity.start", defaultValue: "Show on Lock Screen")
-        case .quickAdd:
-            bilingualString(korean: "단축어 앱 열기", english: "Open Shortcuts")
         }
     }
 
@@ -250,25 +209,18 @@ struct OnboardingView: View {
 
     private func advance() {
         switch step {
-        case .intro:
-            step = .firstTodo
         case .firstTodo:
-            if saveFirstTodo() { step = .activate }
+            if saveFirstTodo() {
+                isTodoFieldFocused = false
+                step = .activate
+            }
         case .activate:
             if activationSucceeded {
-                step = .quickAdd
+                analytics.onboardingComplete(skipped: false)
+                onFinish()
             } else {
                 Task { await activate() }
             }
-        case .quickAdd:
-            analytics.quickAddOnboardingCTA()
-            analytics.quickAddEducationCompleted()
-            environment.appGroup.markQuickAddEducationCompleted()
-            if let url = URL(string: "shortcuts://") {
-                openURL(url)
-            }
-            analytics.onboardingComplete(skipped: false)
-            onFinish()
         }
     }
 
@@ -295,6 +247,14 @@ struct OnboardingView: View {
     }
 
     private func activate() async {
+        // If Live Activities are disabled or unsupported, route straight to the
+        // Lock Screen widget setup guide instead of failing Activity.request.
+        guard liveActivity.isSupportedAndEnabled else {
+            liveActivity.refreshState()
+            analytics.widgetSetupStarted()
+            showsWidgetGuide = true
+            return
+        }
         isStarting = true
         defer { isStarting = false }
         let requestId = UUID().uuidString
@@ -321,6 +281,14 @@ struct OnboardingView: View {
             )
             activationSucceeded = true
         } catch let error as LiveActivityService.LiveActivityError {
+            if error.requiresWidgetFallback {
+                analytics.widgetSetupStarted()
+                showsWidgetGuide = true
+                return
+            }
+            if error == .deferredUntilForeground {
+                return
+            }
             analytics.liveActivityStartFailed(
                 reason: error.analyticsReason,
                 templateId: LockScreenTemplate.default.rawValue,
@@ -337,6 +305,19 @@ struct OnboardingView: View {
             )
             startError = error.localizedDescription
         }
+    }
+
+    private var liveOnboardingPreviewSnapshot: DashboardSnapshot {
+        var snapshot = onboardingExampleSnapshot
+        let trimmed = todoText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty {
+            snapshot.todoItems = [
+                DashboardTodoItem(id: "onboarding-draft", text: trimmed, isDone: false)
+            ]
+            snapshot.totalCount = 1
+            snapshot.doneCount = 0
+        }
+        return snapshot
     }
 
     private var onboardingExampleSnapshot: DashboardSnapshot {
@@ -359,107 +340,6 @@ struct OnboardingView: View {
             snapshot.memoText = example
         }
         return snapshot
-    }
-}
-
-private struct QuickAddFlowPreviewCard: View {
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        VStack(spacing: 16) {
-            HStack(spacing: 6) {
-                flowStep(
-                    number: 1,
-                    icon: "lock.iphone",
-                    title: appString(localized: "onboarding.quickAdd.step1", defaultValue: "잠금화면 버튼")
-                )
-                Image(systemName: "chevron.right")
-                    .font(.caption2.bold())
-                    .foregroundStyle(palette.textSecondary)
-                flowStep(
-                    number: 2,
-                    icon: "text.bubble",
-                    title: appString(localized: "onboarding.quickAdd.step2", defaultValue: "입력창 뜸")
-                )
-                Image(systemName: "chevron.right")
-                    .font(.caption2.bold())
-                    .foregroundStyle(palette.textSecondary)
-                flowStep(
-                    number: 3,
-                    icon: "square.and.pencil",
-                    title: appString(localized: "onboarding.quickAdd.step3", defaultValue: "할일/메모 입력")
-                )
-                Image(systemName: "chevron.right")
-                    .font(.caption2.bold())
-                    .foregroundStyle(palette.textSecondary)
-                flowStep(
-                    number: 4,
-                    icon: "sparkles",
-                    title: appString(localized: "onboarding.quickAdd.step4", defaultValue: "즉시 반영")
-                )
-            }
-
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 8) {
-                    Image(systemName: "bolt.circle.fill")
-                        .font(.title3)
-                        .foregroundStyle(palette.accent)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(appString(localized: "onboarding.quickAdd.demoTitle", defaultValue: "LockTodoNote에 추가"))
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(palette.textPrimary)
-                        Text(appString(localized: "onboarding.quickAdd.demoPrompt", defaultValue: "추가할 내용을 입력하세요"))
-                            .font(.caption2)
-                            .foregroundStyle(palette.textSecondary)
-                    }
-                    Spacer()
-                    Text("OK")
-                        .font(.caption.bold())
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(palette.accent, in: Capsule())
-                        .foregroundStyle(palette.onPrimary)
-                }
-                .padding(12)
-                .background(palette.background, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-
-                HStack(spacing: 8) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(palette.accent)
-                        .font(.subheadline)
-                    Text(appString(localized: "onboarding.quickAdd.demoLive", defaultValue: "Live Activity & 잠금화면에 즉시 반영"))
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(palette.textPrimary)
-                }
-                .padding(.horizontal, 6)
-            }
-            .padding(12)
-            .background(palette.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(palette.border, lineWidth: 1)
-            )
-        }
-    }
-
-    private func flowStep(number: Int, icon: String, title: String) -> some View {
-        VStack(spacing: 4) {
-            ZStack {
-                Circle()
-                    .fill(palette.accentSoft)
-                    .frame(width: 38, height: 38)
-                Image(systemName: icon)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(palette.accent)
-            }
-            Text(title)
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(palette.textSecondary)
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-                .minimumScaleFactor(0.8)
-        }
-        .frame(maxWidth: .infinity)
     }
 }
 

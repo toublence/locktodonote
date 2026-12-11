@@ -10,6 +10,7 @@ struct LayoutProfilesView: View {
     @EnvironmentObject private var theme: ThemeStore
     @EnvironmentObject private var dashboard: DashboardCoordinator
     @EnvironmentObject private var analytics: AnalyticsService
+    @EnvironmentObject private var ads: AdService
     @State private var showsNamePrompt = false
     @State private var name = ""
     @State private var replacement: LayoutProfile?
@@ -124,8 +125,15 @@ struct LayoutProfilesView: View {
             dashboard.followToday()
             dashboard.publish()
             environment.liveActivity.refreshState()
-            if !environment.liveActivity.state.isRunning { try await dashboard.startLiveActivity() }
+            if environment.liveActivity.isSupportedAndEnabled && !environment.liveActivity.state.isRunning {
+                do {
+                    try await dashboard.startLiveActivity()
+                } catch let error as LiveActivityService.LiveActivityError where error == .deferredUntilForeground {
+                    // Deferred cleanly until foreground return.
+                }
+            }
             analytics.layoutProfileAction("applied", count: profiles.profiles.count)
+            ads.recordNaturalActionAndPresentInterstitialIfReady(trigger: .layoutProfileApplied)
         } catch {
             analytics.layoutProfileAction("apply_failed", count: profiles.profiles.count)
             message = error.localizedDescription

@@ -199,13 +199,21 @@ struct PhotoQuickActionTests {
         #expect(five.buttons.count == 4)
     }
 
-    @Test func templateIsProLikeTheOthers() {
+    @Test func templateIsProAndGatesExpandedFeaturesToPro() {
         let settings = LockScreenSettings(template: .photoQuickActions)
+        // Photo Quick Actions is a Pro template like the others: locked for free
+        // users, unlocked by Pro or its own 24-hour ad pass.
         #expect(LockScreenTemplate.photoQuickActions.proFeature == .photoQuickActionsTemplate)
         var entitlement = Entitlement.none
+        #expect(!entitlement.canUse(template: .photoQuickActions))
         #expect(!entitlement.canUse(.photoQuickActionsTemplate))
-        // The starter trial opens every Pro feature, the Photo template included.
-        entitlement.starterTrialActive = true
+        #expect(!entitlement.canUse(.photoQuickMultipleButtons))
+        #expect(!entitlement.canUse(.photoQuickTimerMode))
+        #expect(!entitlement.canUse(.photoQuickDailyGoal))
+        #expect(!entitlement.canUse(.photoQuickReminder))
+        #expect(!entitlement.canUse(.photoQuickHeader))
+        // Ad Pass and remaining starter trial unlock all Pro features.
+        entitlement.adPassActive = true
         #expect(ProFeature.allCases.allSatisfy { entitlement.canUse($0) })
         #expect(settings.resolveShortcutTarget() == .todo)
         #expect(LockScreenTemplate(fromStored: "photoQuickActions") == .photoQuickActions)

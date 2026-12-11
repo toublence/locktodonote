@@ -69,7 +69,8 @@ struct AddToLockTodoNoteIntent: LiveActivityIntent {
         }
 
         let settings = LockScreenSettings.load(from: defaults)
-        let isPro = store.dashboardState()?["isPro"] as? Bool ?? false
+        let entitlement = SharedEntitlementResolver.resolve(from: store)
+        let isPro = entitlement.hasProFeatures
         let allowedSources = ["shortcut", "intent", "siri", "action_button", "widget", "live_activity", "dynamic_island", "unknown"]
         let safeSource = allowedSources.contains(source) ? source : "unknown"
 
@@ -220,7 +221,8 @@ struct AddToLockTodoNoteIntent: LiveActivityIntent {
                 "selected_template": settings.template.rawValue,
                 "template_id": settings.template.rawValue,
                 "is_pro": isPro,
-                "is_premium": isPro,
+                "is_premium": entitlement.hasPaidEntitlement,
+                "entitlement_state": entitlement.entitlementStateLabel,
                 "result": "success",
             ],
             eventId: analyticsEventID,
@@ -758,10 +760,14 @@ enum ShortcutSupport {
             hoursMinutesRemaining: localized("countdown.remaining", defaultValue: "left"),
             remainingTasks: localized("todo.remaining", defaultValue: "Remaining")
         )
-        let entitlement = Entitlement(cachedJSON: defaults?.string(forKey: FlutterPreferenceKeys.purchaseState))
-        let isPro = entitlement.isPro && (entitlement.expirationDate.map { $0 > now } ?? true)
+        let entitlement = SharedEntitlementResolver.resolve(from: store, now: now)
+        let isPro = entitlement.hasProFeatures
+        var effectiveSettings = defaults.map(LockScreenSettings.load(from:)) ?? LockScreenSettings()
+        if let feature = effectiveSettings.template.proFeature, !entitlement.canUse(feature) {
+            effectiveSettings.template = .default
+        }
         let resolved = SmartLockScreenSchedule.resolve(
-            cards: cards, settings: defaults.map(LockScreenSettings.load(from:)) ?? LockScreenSettings(),
+            cards: cards, settings: effectiveSettings,
             store: store, at: now, isPro: isPro
         )
         let snapshot = DashboardComposer(strings: strings).compose(

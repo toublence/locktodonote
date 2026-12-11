@@ -38,6 +38,7 @@ final class AnalyticsService: ObservableObject {
             "days_since_install": daysSinceInstall,
             "app_version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown",
             "is_premium": isPremium ? 1 : 0,
+            "entitlement_state": entitlementState,
             "trial_type": trialType,
             "ios_version": ProcessInfo.processInfo.operatingSystemVersionString,
             "device_family": "ios",
@@ -52,6 +53,7 @@ final class AnalyticsService: ObservableObject {
 
     var isPremium = false
     var trialType = "none"
+    var entitlementState = "free"
 
     static var telemetryEnvironment: String {
         #if DEBUG
@@ -67,14 +69,21 @@ final class AnalyticsService: ObservableObject {
         // precedence over optional legacy device context, never release identity.
         var merged = parameters
         if merged["occurred_at_ms"] == nil { merged["occurred_at_ms"] = Int64(Date().timeIntervalSince1970 * 1000) }
-        let allowedSources: Set<String> = ["app", "inline", "calendar", "onboarding", "live_activity", "dynamic_island", "widget", "shortcut", "intent", "siri", "action_button", "unknown", "settings", "paywall", "display", "top_control", "today_tab", "automatic", "automatic_sync", "os_configuration", "candidate_calculation", "queue_merge", "activation", "memo_editor", "todo_editor", "notification"]
+        let allowedSources: Set<String> = [
+            "app", "inline", "calendar", "onboarding", "live_activity", "dynamic_island",
+            "widget", "shortcut", "intent", "siri", "action_button", "unknown",
+            "settings", "paywall", "display", "top_control", "today_tab", "automatic",
+            "automatic_sync", "os_configuration", "candidate_calculation", "queue_merge",
+            "activation", "memo_editor", "todo_editor", "notification",
+            "rewarded_ad", "app_open", "photo_quick_actions", "pro_info_sheet", "ad_pass_banner"
+        ]
         for key in ["source", "entry_source", "surface", "action_origin"] {
             if let value = merged[key] as? String, !allowedSources.contains(value) { merged[key] = "unknown" }
         }
         for key in ["analytics_release", "app_version", "app_build", "analytics_schema_version", "telemetry_environment"] {
             merged[key] = common[key]
         }
-        for key in ["is_premium", "trial_type", "days_since_install", "implementation", "device_family", "language", "widget_configuration_state", "country", "ios_version"] where merged.count < 25 {
+        for key in ["is_premium", "entitlement_state", "trial_type", "days_since_install", "implementation", "device_family", "language", "widget_configuration_state", "country", "ios_version"] where merged.count < 25 {
             if merged[key] == nil { merged[key] = common[key] }
         }
         // Redundant legacy aliases are lowest priority when an old event is full.
@@ -82,7 +91,15 @@ final class AnalyticsService: ObservableObject {
             merged.removeValue(forKey: key)
         }
         // Protect the wire contract even if a future call site adds too much.
-        let required: Set<String> = ["analytics_release", "app_version", "app_build", "analytics_schema_version", "telemetry_environment", "source", "result", "event_id", "occurred_at_ms", "forwarded_at_ms", "origin_app_version", "origin_app_build", "origin_release", "origin_environment", "storage_stage", "attempt_id", "request_id", "capture_id", "transaction_environment", "transaction_trial_state", "trial_basis", "value_basis", "is_revenue_event"]
+        let required: Set<String> = [
+            "analytics_release", "app_version", "app_build", "analytics_schema_version",
+            "telemetry_environment", "source", "result", "event_id", "occurred_at_ms",
+            "forwarded_at_ms", "origin_app_version", "origin_app_build", "origin_release",
+            "origin_environment", "storage_stage", "attempt_id", "request_id", "capture_id",
+            "transaction_environment", "transaction_trial_state", "trial_basis", "value_basis",
+            "is_revenue_event", "ad_request_id", "ad_format", "ad_unit", "entry_point",
+            "entitlement_state", "error_code", "reason", "value", "currency"
+        ]
         for key in merged.keys.sorted() where merged.count > 25 && !required.contains(key) {
             merged.removeValue(forKey: key)
         }
@@ -554,30 +571,440 @@ final class AnalyticsService: ObservableObject {
         }
     }
 
-    // MARK: - Paywall funnel
+    // MARK: - Advertising & Ad Pass Analytics
 
-    func adEvent(_ name: String, errorCode: Int? = nil, consentState: Int? = nil, placement: String = AdPolicy.placement) {
-        var parameters: [String: Any] = [
-            "placement": placement,
-            "ad_format": "app_open",
-            "ad_unit": AdPolicy.appOpenUnitID,
+    private func baseAdParameters(
+        format: String,
+        unitID: String,
+        requestId: String,
+        entryPoint: String,
+        consentState: Int? = nil,
+        adapterName: String? = nil,
+        loadDurationMs: Int? = nil,
+        errorCode: Int? = nil,
+        errorDomain: String? = nil,
+        reason: String? = nil
+    ) -> [String: Any] {
+        var params: [String: Any] = [
+            "source": format == "rewarded" ? "rewarded_ad" : "app_open",
+            "ad_format": format,
+            "ad_unit": unitID,
+            "ad_request_id": requestId,
+            "entry_point": entryPoint,
             "ad_is_test": AdPolicy.isTest ? 1 : 0,
+            "entitlement_state": entitlementState,
         ]
-        if let errorCode { parameters["error_code"] = errorCode }
-        if let consentState { parameters["consent_state"] = consentState }
-        log(name, parameters)
+        if let consentState { params["consent_state"] = consentState }
+        if let adapterName, !adapterName.isEmpty { params["mediation_adapter"] = String(adapterName.prefix(64)) }
+        if let loadDurationMs { params["load_duration_ms"] = max(0, loadDurationMs) }
+        if let errorCode { params["error_code"] = errorCode }
+        if let errorDomain, !errorDomain.isEmpty { params["error_domain"] = String(errorDomain.prefix(64)) }
+        if let reason, !reason.isEmpty { params["reason"] = String(reason.prefix(64)) }
+        return params
     }
 
-    func adRevenue(value: Decimal, currency: String, precision: Int, placement: String = AdPolicy.placement) {
-        // Test callbacks must never be counted as production purchase/ad revenue.
-        log(AdPolicy.isTest ? "ad_test_revenue" : "ad_paid_revenue", [
-            "placement": placement,
+    // MARK: Rewarded Ad events
+
+    func rewardedButtonClick(entryPoint: String, requestId: String, isAdReady: Bool) {
+        var params = baseAdParameters(
+            format: "rewarded",
+            unitID: AdPolicy.rewardedUnitID ?? "unconfigured",
+            requestId: requestId,
+            entryPoint: entryPoint
+        )
+        params["ad_ready"] = isAdReady ? 1 : 0
+        params["result"] = "click"
+        log("rewarded_button_click", params)
+    }
+
+    func rewardedAdRequest(entryPoint: String, requestId: String, trigger: String, consentState: Int?) {
+        var params = baseAdParameters(
+            format: "rewarded",
+            unitID: AdPolicy.rewardedUnitID ?? "unconfigured",
+            requestId: requestId,
+            entryPoint: entryPoint,
+            consentState: consentState
+        )
+        params["trigger"] = trigger
+        params["result"] = "requested"
+        log("rewarded_ad_request", params)
+    }
+
+    func rewardedAdLoaded(entryPoint: String, requestId: String, loadDurationMs: Int, adapterName: String?, consentState: Int?) {
+        var params = baseAdParameters(
+            format: "rewarded",
+            unitID: AdPolicy.rewardedUnitID ?? "unconfigured",
+            requestId: requestId,
+            entryPoint: entryPoint,
+            consentState: consentState,
+            adapterName: adapterName,
+            loadDurationMs: loadDurationMs
+        )
+        params["result"] = "success"
+        log("rewarded_ad_loaded", params)
+    }
+
+    func rewardedAdLoadFailed(
+        entryPoint: String,
+        requestId: String,
+        loadDurationMs: Int,
+        errorCode: Int?,
+        errorDomain: String?,
+        reason: String,
+        consentState: Int?
+    ) {
+        var params = baseAdParameters(
+            format: "rewarded",
+            unitID: AdPolicy.rewardedUnitID ?? "unconfigured",
+            requestId: requestId,
+            entryPoint: entryPoint,
+            consentState: consentState,
+            loadDurationMs: loadDurationMs,
+            errorCode: errorCode,
+            errorDomain: errorDomain,
+            reason: reason
+        )
+        params["result"] = "fail"
+        log("rewarded_ad_load_failed", params)
+    }
+
+    func rewardedAdShowAttempt(entryPoint: String, requestId: String, presenter: String, adapterName: String?) {
+        var params = baseAdParameters(
+            format: "rewarded",
+            unitID: AdPolicy.rewardedUnitID ?? "unconfigured",
+            requestId: requestId,
+            entryPoint: entryPoint,
+            adapterName: adapterName
+        )
+        params["presenter"] = String(presenter.prefix(64))
+        params["result"] = "attempt"
+        log("rewarded_ad_show_attempt", params)
+    }
+
+    func rewardedAdShowFailed(entryPoint: String, requestId: String, errorCode: Int?, errorDomain: String?, reason: String) {
+        var params = baseAdParameters(
+            format: "rewarded",
+            unitID: AdPolicy.rewardedUnitID ?? "unconfigured",
+            requestId: requestId,
+            entryPoint: entryPoint,
+            errorCode: errorCode,
+            errorDomain: errorDomain,
+            reason: reason
+        )
+        params["result"] = "fail"
+        log("rewarded_ad_show_failed", params)
+    }
+
+    func rewardedAdImpression(entryPoint: String, requestId: String, adapterName: String?) {
+        var params = baseAdParameters(
+            format: "rewarded",
+            unitID: AdPolicy.rewardedUnitID ?? "unconfigured",
+            requestId: requestId,
+            entryPoint: entryPoint,
+            adapterName: adapterName
+        )
+        params["result"] = "success"
+        log("rewarded_ad_impression", params)
+    }
+
+    /// Custom ILAR telemetry event. Uses a custom event name (`rewarded_ad_paid`),
+    /// never Firebase's reserved `ad_impression`, so AdMob↔Firebase automatic
+    /// ad revenue collection is never double-counted.
+    func rewardedAdPaid(
+        entryPoint: String,
+        requestId: String,
+        value: Decimal,
+        currency: String,
+        precision: Int,
+        adapterName: String?
+    ) {
+        let doubleValue = NSDecimalNumber(decimal: value).doubleValue
+        var params = baseAdParameters(
+            format: "rewarded",
+            unitID: AdPolicy.rewardedUnitID ?? "unconfigured",
+            requestId: requestId,
+            entryPoint: entryPoint,
+            adapterName: adapterName
+        )
+        params["value"] = doubleValue
+        params["value_micros"] = Int64((doubleValue * 1_000_000).rounded())
+        params["currency"] = currency
+        params["precision"] = precision
+        params["is_revenue_event"] = 0
+        params["result"] = "success"
+        log("rewarded_ad_paid", params)
+    }
+
+    func rewardedAdDismissed(entryPoint: String, requestId: String, earnedReward: Bool, impressionRecorded: Bool) {
+        var params = baseAdParameters(
+            format: "rewarded",
+            unitID: AdPolicy.rewardedUnitID ?? "unconfigured",
+            requestId: requestId,
+            entryPoint: entryPoint
+        )
+        params["earned_reward"] = earnedReward ? 1 : 0
+        params["impression_recorded"] = impressionRecorded ? 1 : 0
+        params["result"] = earnedReward ? "rewarded" : "dismissed_early"
+        log("rewarded_ad_dismissed", params)
+    }
+
+    func rewardedAdTimeout(entryPoint: String, requestId: String, waitDurationMs: Int) {
+        var params = baseAdParameters(
+            format: "rewarded",
+            unitID: AdPolicy.rewardedUnitID ?? "unconfigured",
+            requestId: requestId,
+            entryPoint: entryPoint,
+            loadDurationMs: waitDurationMs,
+            reason: "timeout"
+        )
+        params["result"] = "timeout"
+        log("rewarded_ad_timeout", params)
+    }
+
+    func rewardedAdCancelled(entryPoint: String, requestId: String, waitDurationMs: Int, reason: String) {
+        var params = baseAdParameters(
+            format: "rewarded",
+            unitID: AdPolicy.rewardedUnitID ?? "unconfigured",
+            requestId: requestId,
+            entryPoint: entryPoint,
+            loadDurationMs: waitDurationMs,
+            reason: reason
+        )
+        params["result"] = "cancelled"
+        log("rewarded_ad_cancelled", params)
+    }
+
+    func rewardedAdEarned(entryPoint: String, requestId: String, rewardType: String, rewardAmount: Double) {
+        var params = baseAdParameters(
+            format: "rewarded",
+            unitID: AdPolicy.rewardedUnitID ?? "unconfigured",
+            requestId: requestId,
+            entryPoint: entryPoint
+        )
+        params["reward_type"] = String(rewardType.prefix(40))
+        params["reward_amount"] = rewardAmount
+        params["result"] = "success"
+        log("rewarded_ad_earned", params)
+    }
+
+    // MARK: Ad Pass lifecycle events
+
+    func rewardedPassGranted(entryPoint: String, requestId: String, grantCount: Int) {
+        log("rewarded_pass_granted", [
+            "source": "rewarded_ad",
+            "entry_point": entryPoint,
+            "ad_request_id": requestId,
+            "duration_hours": 24,
+            "grant_count": grantCount,
+            "result": "success",
+        ])
+    }
+
+    func rewardedPassRenewed(entryPoint: String, requestId: String, grantCount: Int) {
+        log("rewarded_pass_renewed", [
+            "source": "rewarded_ad",
+            "entry_point": entryPoint,
+            "ad_request_id": requestId,
+            "duration_hours": 24,
+            "grant_count": grantCount,
+            "result": "success",
+        ])
+    }
+
+    func rewardedPassExpired(grantCount: Int) {
+        log("rewarded_pass_expired", [
+            "source": "rewarded_ad",
+            "grant_count": grantCount,
+            "result": "expired",
+        ])
+    }
+
+    func rewardedPassRestored(restoredTemplate: Bool, restoredTheme: Bool, restoredPhotoActions: Bool) {
+        log("rewarded_pass_restored", [
+            "source": "rewarded_ad",
+            "restored_template": restoredTemplate ? 1 : 0,
+            "restored_theme": restoredTheme ? 1 : 0,
+            "restored_photo_actions": restoredPhotoActions ? 1 : 0,
+            "result": "success",
+        ])
+    }
+
+    // MARK: App Open Ad events
+
+    func appOpenAdRequest(requestId: String, consentState: Int?) {
+        var params = baseAdParameters(
+            format: "app_open",
+            unitID: AdPolicy.appOpenUnitID,
+            requestId: requestId,
+            entryPoint: AdPolicy.appOpenPlacement,
+            consentState: consentState
+        )
+        params["result"] = "requested"
+        log("app_open_ad_request", params)
+    }
+
+    func appOpenAdLoaded(requestId: String, loadDurationMs: Int, adapterName: String?, consentState: Int?) {
+        var params = baseAdParameters(
+            format: "app_open",
+            unitID: AdPolicy.appOpenUnitID,
+            requestId: requestId,
+            entryPoint: AdPolicy.appOpenPlacement,
+            consentState: consentState,
+            adapterName: adapterName,
+            loadDurationMs: loadDurationMs
+        )
+        params["result"] = "success"
+        log("app_open_ad_loaded", params)
+    }
+
+    func appOpenAdLoadFailed(requestId: String, loadDurationMs: Int, errorCode: Int?, errorDomain: String?, reason: String, consentState: Int?) {
+        var params = baseAdParameters(
+            format: "app_open",
+            unitID: AdPolicy.appOpenUnitID,
+            requestId: requestId,
+            entryPoint: AdPolicy.appOpenPlacement,
+            consentState: consentState,
+            loadDurationMs: loadDurationMs,
+            errorCode: errorCode,
+            errorDomain: errorDomain,
+            reason: reason
+        )
+        params["result"] = "fail"
+        log("app_open_ad_load_failed", params)
+    }
+
+    func appOpenAdShowAttempt(requestId: String, adapterName: String?) {
+        var params = baseAdParameters(
+            format: "app_open",
+            unitID: AdPolicy.appOpenUnitID,
+            requestId: requestId,
+            entryPoint: AdPolicy.appOpenPlacement,
+            adapterName: adapterName
+        )
+        params["result"] = "attempt"
+        log("app_open_ad_show_attempt", params)
+    }
+
+    func appOpenAdShowFailed(requestId: String, errorCode: Int?, errorDomain: String?, reason: String) {
+        var params = baseAdParameters(
+            format: "app_open",
+            unitID: AdPolicy.appOpenUnitID,
+            requestId: requestId,
+            entryPoint: AdPolicy.appOpenPlacement,
+            errorCode: errorCode,
+            errorDomain: errorDomain,
+            reason: reason
+        )
+        params["result"] = "fail"
+        log("app_open_ad_show_failed", params)
+    }
+
+    func appOpenAdImpression(requestId: String, dailyCount: Int, adapterName: String?) {
+        var params = baseAdParameters(
+            format: "app_open",
+            unitID: AdPolicy.appOpenUnitID,
+            requestId: requestId,
+            entryPoint: AdPolicy.appOpenPlacement,
+            adapterName: adapterName
+        )
+        params["daily_count"] = dailyCount
+        params["result"] = "success"
+        log("app_open_ad_impression", params)
+    }
+
+    /// Custom ILAR telemetry event for App Open Ad. Distinct from Firebase's automatic `ad_impression`.
+    func appOpenAdPaid(requestId: String, value: Decimal, currency: String, precision: Int, adapterName: String?) {
+        let doubleValue = NSDecimalNumber(decimal: value).doubleValue
+        var params = baseAdParameters(
+            format: "app_open",
+            unitID: AdPolicy.appOpenUnitID,
+            requestId: requestId,
+            entryPoint: AdPolicy.appOpenPlacement,
+            adapterName: adapterName
+        )
+        params["value"] = doubleValue
+        params["value_micros"] = Int64((doubleValue * 1_000_000).rounded())
+        params["currency"] = currency
+        params["precision"] = precision
+        params["is_revenue_event"] = 0
+        params["result"] = "success"
+        log("app_open_ad_paid", params)
+    }
+
+    func appOpenAdDismissed(requestId: String, impressionRecorded: Bool) {
+        var params = baseAdParameters(
+            format: "app_open",
+            unitID: AdPolicy.appOpenUnitID,
+            requestId: requestId,
+            entryPoint: AdPolicy.appOpenPlacement
+        )
+        params["impression_recorded"] = impressionRecorded ? 1 : 0
+        params["result"] = "dismissed"
+        log("app_open_ad_dismissed", params)
+    }
+
+    func appOpenAdSkipped(reason: String) {
+        log("app_open_ad_skipped", [
+            "source": "app_open",
             "ad_format": "app_open",
-            "ad_unit": AdPolicy.appOpenUnitID,
-            "ad_is_test": AdPolicy.isTest ? 1 : 0,
-            "value": NSDecimalNumber(decimal: value).doubleValue,
-            "currency": currency,
-            "precision": precision,
+            "reason": String(reason.prefix(64)),
+            "entitlement_state": entitlementState,
+            "result": "skipped",
+        ])
+    }
+
+    func adConsentFailed(errorCode: Int, stage: String) {
+        log("ad_consent_failed", [
+            "source": "app",
+            "error_code": errorCode,
+            "reason": String(stage.prefix(64)),
+            "result": "fail",
+        ])
+    }
+
+    func firstLockScreenActivated(templateId: String, source: String) {
+        let key = "locktodonote.analytics.first_lock_screen_activated.v1"
+        guard let defaults, !defaults.bool(forKey: key) else { return }
+        defaults.set(true, forKey: key)
+        log("first_lock_screen_activated", [
+            "source": source,
+            "template_id": templateId,
+            "entitlement_state": entitlementState,
+            "result": "success",
+        ])
+    }
+
+    func photoQuickActionUsed(action: String, mode: String, source: String = "app") {
+        log("photo_quick_action_used", [
+            "source": source,
+            "action": action,
+            "mode": mode,
+            "entitlement_state": entitlementState,
+            "result": "success",
+        ])
+    }
+
+    func trialStarted(productId: String, source: String, attemptId: String? = nil) {
+        var params: [String: Any] = [
+            "source": "paywall",
+            "paywall_trigger": source,
+            "product_id": productId,
+            "plan": analyticsPlan(productId),
+            "transaction_environment": verifiedPurchaseEnvironment,
+            "result": "success",
+        ]
+        if let attemptId { params["attempt_id"] = attemptId }
+        log("trial_started", params)
+    }
+
+    func trialConverted(productId: String, previousAccess: String, environment: String) {
+        log("trial_converted", [
+            "source": "app",
+            "product_id": productId,
+            "plan": analyticsPlan(productId),
+            "previous_access": previousAccess,
+            "transaction_environment": environment,
+            "result": "success",
         ])
     }
 
@@ -595,8 +1022,12 @@ final class AnalyticsService: ObservableObject {
     }
 
     func paywallSeen(source: String) {
-        log("paywall_seen", [
-            "source": "app", "screen_name": "paywall", "paywall_trigger": source, "result": "success",
+        log("paywall_view", [
+            "source": "paywall",
+            "screen_name": "paywall",
+            "paywall_trigger": source,
+            "entitlement_state": entitlementState,
+            "result": "success",
         ])
     }
 
@@ -814,7 +1245,7 @@ final class AnalyticsService: ObservableObject {
     }
 
     func restoreCompleted(result: String) {
-        log("restore_completed", ["source": "app", "result": result])
+        log("purchase_restored", ["source": "app", "result": result, "entitlement_state": entitlementState])
     }
 
     func reminderAction(_ action: String, kind: String, source: String = "settings") {

@@ -34,16 +34,14 @@ struct AnalyticsServiceTests {
         #expect(backend.names() == ["onboarding_start", "onboarding_step_view", "onboarding_complete"])
     }
 
-    @Test func paywallEventUsesSeenNotViewed() {
+    @Test func paywallEventUsesUnifiedPaywallViewName() {
         let (service, backend, suite) = makeService()
         defer { cleanUp(suite) }
 
         service.paywallSeen(source: "settings_pro_card")
 
-        // The Flutter build logged `paywall_seen`; `paywall_viewed` would be a
-        // different, empty series in the dashboard.
-        #expect(backend.names() == ["paywall_seen"])
-        #expect(backend.parameters(for: "paywall_seen")?["paywall_trigger"] as? String == "settings_pro_card")
+        #expect(backend.names() == ["paywall_view"])
+        #expect(backend.parameters(for: "paywall_view")?["paywall_trigger"] as? String == "settings_pro_card")
     }
 
     @Test func liveActivityStartUsesTheSuccessName() {
@@ -73,7 +71,7 @@ struct AnalyticsServiceTests {
 
         #expect(backend.names() == [
             "purchase_started", "purchase_completed", "purchase_cancelled",
-            "purchase_failed", "restore_completed",
+            "purchase_failed", "purchase_restored",
         ])
         #expect(backend.parameters(for: "purchase_cancelled")?["result"] as? String == "cancelled")
         #expect(backend.parameters(for: "purchase_cancelled")?["attempt_id"] as? String == "cancel-attempt")
@@ -180,12 +178,31 @@ struct AnalyticsServiceTests {
         #expect(backend.names().filter { $0 == "widget_configured_detected" }.count == 2)
     }
 
-    @Test func paidRevenueSeparatesTestAndProduction() {
+    @Test func paidAdRevenueEventsNeverCollideWithReservedAdImpression() {
         let (service, backend, suite) = makeService()
         defer { cleanUp(suite) }
-        service.adRevenue(value: 0.001, currency: "USD", precision: 1)
-        #expect(backend.names() == [AdPolicy.isTest ? "ad_test_revenue" : "ad_paid_revenue"])
-        #expect(backend.parameters(for: backend.names()[0])?["ad_is_test"] as? Int == (AdPolicy.isTest ? 1 : 0))
+
+        service.rewardedAdPaid(
+            entryPoint: "paywall_settings",
+            requestId: "req-1",
+            value: 0.025,
+            currency: "USD",
+            precision: 3,
+            adapterName: "GADMAdapterGoogle"
+        )
+        service.appOpenAdPaid(
+            requestId: "req-2",
+            value: 0.004,
+            currency: "USD",
+            precision: 2,
+            adapterName: "GADMAdapterGoogle"
+        )
+
+        #expect(backend.names() == ["rewarded_ad_paid", "app_open_ad_paid"])
+        #expect(!backend.names().contains("ad_impression"))
+        #expect(backend.parameters(for: "rewarded_ad_paid")?["ad_is_test"] as? Int == (AdPolicy.isTest ? 1 : 0))
+        #expect(backend.parameters(for: "rewarded_ad_paid")?["is_revenue_event"] as? Int == 0)
+        #expect(backend.parameters(for: "app_open_ad_paid")?["ad_is_test"] as? Int == (AdPolicy.isTest ? 1 : 0))
     }
 
     @Test func migrationOutcomesReportOnlyWhenSomethingHappened() {

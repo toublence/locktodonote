@@ -130,6 +130,25 @@ public enum LockScreenTemplate: String, Codable, Hashable, Sendable, CaseIterabl
         case .calendarItems: nil
         }
     }
+
+    /// Canonical key used for per-template Rewarded Ad Passes.
+    /// Todo/Memo pairs of the same user-facing template (`date`, `image`) share one pass.
+    public var adPassKey: LockScreenTemplate {
+        switch self {
+        case .dateMemo, .dateTodo: .dateTodo
+        case .imageMemo, .imageTodo: .imageTodo
+        default: self
+        }
+    }
+
+    /// True if this template can be unlocked (or expanded, for Photo Quick Actions)
+    /// via a per-template Rewarded Ad Pass.
+    public var supportsRewardedAdUnlock: Bool {
+        switch self {
+        case .calendarItems: false
+        case .photoQuickActions, .memoTodo, .dateMemo, .dateTodo, .imageMemo, .imageTodo, .ddayMemo: true
+        }
+    }
 }
 
 /// Where a Shortcuts capture lands when a template shows both todos and memos.
@@ -142,7 +161,7 @@ public enum ShortcutInsertPriority: String, Codable, Hashable, Sendable, CaseIte
     }
 }
 
-/// Mirrors `ProFeature` in the Flutter build.
+/// Mirrors `ProFeature` in the Flutter build and covers all Pro / Ad Pass features.
 public enum ProFeature: String, Hashable, Sendable, CaseIterable {
     case memoTodoTemplate
     case dateTemplate
@@ -150,18 +169,30 @@ public enum ProFeature: String, Hashable, Sendable, CaseIterable {
     case imageTodoTemplate
     case ddayMemoTemplate
     case photoQuickActionsTemplate
+    case photoQuickMultipleButtons
+    case photoQuickTimerMode
+    case photoQuickDailyGoal
+    case photoQuickReminder
+    case photoQuickHeader
     case themes
     case unlimitedShortcuts
     case cardCustomization
     case displayStyle
+    case smartLockScreen
+    case appleReminders
+    case advancedRepeat
+    case multipleLayoutProfiles
 
-    /// The 24-hour trial unlocks templates only — never themes or customization.
+    /// The legacy 24-hour temporary trial unlocked templates only — never themes or customization.
     public var unlockedByTemporaryTrial: Bool {
         switch self {
         case .memoTodoTemplate, .dateTemplate, .imageMemoTemplate, .imageTodoTemplate, .ddayMemoTemplate,
              .photoQuickActionsTemplate:
             true
-        case .themes, .unlimitedShortcuts, .cardCustomization, .displayStyle:
+        case .photoQuickMultipleButtons, .photoQuickTimerMode, .photoQuickDailyGoal,
+             .photoQuickReminder, .photoQuickHeader, .themes, .unlimitedShortcuts,
+             .cardCustomization, .displayStyle, .smartLockScreen, .appleReminders,
+             .advancedRepeat, .multipleLayoutProfiles:
             false
         }
     }

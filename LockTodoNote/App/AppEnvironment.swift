@@ -32,17 +32,29 @@ final class AppEnvironment: ObservableObject {
     let appGroup: AppGroupStore
 
     @Published private(set) var migrationOutcome: FlutterDataMigrator.Outcome?
-    @Published var pendingDeepLink: DeepLink?
+    @Published var pendingDeepLink: DeepLink? {
+        didSet { ads.setDeepLinkPending(pendingDeepLink != nil) }
+    }
     /// Migrated users carry their completed flag across, so onboarding shows
     /// only to genuinely new installs.
-    @Published var needsOnboarding: Bool = false
+    @Published var needsOnboarding: Bool = false {
+        didSet { ads.setOnboardingActive(needsOnboarding) }
+    }
     /// Capture is presented from one place only. Nesting a sheet inside a tab
     /// while `TabView` also owns one means the inner sheet never appears.
-    @Published var quickAddRequest: QuickAddRequest?
-    @Published var paywallRequest: PaywallRequest?
+    @Published var quickAddRequest: QuickAddRequest? {
+        didSet { ads.setCaptureOrEditorActive(quickAddRequest != nil || memoEditorRequest != nil) }
+    }
+    @Published var paywallRequest: PaywallRequest? {
+        didSet { ads.setPaywallActive(paywallRequest != nil || isProInfoPresented) }
+    }
     @Published var showShortcutLimitPrompt = false
-    @Published var isProInfoPresented = false
-    @Published var memoEditorRequest: Card?
+    @Published var isProInfoPresented = false {
+        didSet { ads.setPaywallActive(paywallRequest != nil || isProInfoPresented) }
+    }
+    @Published var memoEditorRequest: Card? {
+        didSet { ads.setCaptureOrEditorActive(quickAddRequest != nil || memoEditorRequest != nil) }
+    }
     @Published var deepLinkError: String?
     @Published var showReminderSuggestion = false
     @Published var showProSuggestion = false
@@ -53,7 +65,11 @@ final class AppEnvironment: ObservableObject {
     private(set) var pendingProPreview: ProPreviewDraft?
     private var pendingPurchaseContext: PendingPurchaseContext?
     private var latestEntrySource = "app"
+    private let preservationStore: ProSettingsPreservationStore
     private static let pendingPurchaseKey = "locktodonote.purchase.pending_context.v2"
+    private static let trialStartedTransactionKey = "locktodonote.analytics.trial_started_tx.v1"
+    private static let trialConvertedTransactionKey = "locktodonote.analytics.trial_converted_tx.v1"
+    private static let previousTrialKindKey = "locktodonote.analytics.previous_trial_kind.v1"
 
     /// UI tests need a predictable starting point. Guarded by a launch
     /// argument so it can never fire in a shipped build.
@@ -90,8 +106,15 @@ final class AppEnvironment: ObservableObject {
         self.liveActivity = liveActivity
         self.purchases = purchases
         self.analytics = analytics
-        // Ads follow what was actually bought; the starter trial keeps them.
-        self.ads = AdService(analytics: analytics, cachedIsPro: purchases.hasPurchasedPro)
+        self.preservationStore = ProSettingsPreservationStore(store: appGroup)
+        // Paid Pro, StoreKit free trials, and remaining legacy starter trials are ad-free.
+        // Ad Pass unlocks Pro features while preserving the free App Open Ad policy.
+        self.ads = AdService(
+            analytics: analytics,
+            store: appGroup,
+            cachedHasAdFreeAccess: purchases.hasAdFreeAccess,
+            cachedCanWatchRewardedAd: purchases.canWatchRewardedAd
+        )
         self.notifications = notifications
         self.reviewCoordinator = reviewCoordinator
         self.links = LinkStore(store: appGroup)
@@ -115,11 +138,36 @@ final class AppEnvironment: ObservableObject {
         reviewCoordinator.attachAnalytics(analytics)
         analytics.reviewCoordinator = reviewCoordinator
         notifications.attachAnalytics(analytics)
+        analytics.isPremium = purchases.hasPaidEntitlement
+        analytics.entitlementState = purchases.entitlement.entitlementStateLabel
+        analytics.trialType = Self.analyticsTrialType(for: purchases.entitlement)
+
         purchases.onEntitlementChanged = { [weak self] entitlement, transaction in
             guard let self else { return }
             Task { @MainActor in
                 await self.entitlementDidChange(entitlement, transaction: transaction)
             }
+        }
+        purchases.onAdPassExpired = { [weak self] grantCount in
+            self?.analytics.rewardedPassExpired(grantCount: grantCount)
+        }
+        purchases.onTemplateAdPassExpired = { [weak self] _, grantCount in
+            guard let self else { return }
+            self.analytics.rewardedPassExpired(grantCount: grantCount)
+            _ = self.enforceOrRestoreProPreferences(self.purchases.entitlement)
+            self.dashboard.publish()
+        }
+        purchases.onStoreKitBusyChanged = { [weak self] busy in
+            self?.ads.setStoreKitTransactionActive(busy)
+        }
+        ads.onRewardEarned = { [weak self] template, rewardToken, entryPoint, adRequestId in
+            guard let self else { return nil }
+            return self.handleTemplateAdPassEarned(
+                template: template,
+                rewardToken: rewardToken,
+                entryPoint: entryPoint,
+                adRequestId: adRequestId
+            )
         }
 
         cardStore.canConfigureAdvancedRepeat = { [weak purchases] in purchases?.isPro == true }
@@ -149,6 +197,7 @@ final class AppEnvironment: ObservableObject {
         // Someone who already has cards has clearly used the app before, even
         // if the flag never got written.
         self.needsOnboarding = !completed && cardStore.cards.isEmpty
+        self.ads.setOnboardingActive(self.needsOnboarding)
         if let data = defaults?.data(forKey: Self.pendingPurchaseKey),
            let envelope = try? JSONDecoder().decode(PendingPurchaseEnvelope.self, from: data) {
             pendingPurchaseContext = envelope.context
@@ -226,14 +275,16 @@ final class AppEnvironment: ObservableObject {
         analytics.ensureInstallDate()
         reviewCoordinator.recordUsageDay()
         await purchases.refreshEntitlement()
-        // The launch ad is waiting on this answer; Reminders sync can take seconds.
-        ads.updateEntitlement(isPro: purchases.hasPurchasedPro, resolved: purchases.hasResolvedEntitlement)
+        syncAnalyticsEntitlement(purchases.entitlement)
+        ads.updateEntitlement(
+            hasAdFreeAccess: purchases.hasAdFreeAccess,
+            canWatchRewardedAd: purchases.canWatchRewardedAd,
+            resolved: purchases.hasResolvedEntitlement
+        )
         _ = await verifyWidgetInstallation()
-        reminderSync.updateEntitlement(isPro: purchases.isPro)
+        reminderSync.updateEntitlement(isPro: purchases.hasProFeatures)
         await reminderSync.synchronize()
-        analytics.isPremium = purchases.hasPurchasedPro
-        enforceTemplateEntitlement(purchases.entitlement)
-        offerPaywallAfterStarterTrialIfNeeded()
+        _ = enforceOrRestoreProPreferences(purchases.entitlement)
         await purchases.loadProducts()
         dashboard.refreshSelectionFromSharedDefaults()
         dashboard.publish()
@@ -251,16 +302,25 @@ final class AppEnvironment: ObservableObject {
         consumeShortcutLimitSignal()
     }
 
-    /// Record success without interrupting it with an automatic promotion,
-    /// reminder permission prompt or review request. Settings remain available.
+    /// Record first Lock Screen activation and offer a gentle, dismissible soft
+    /// Pro / Ad Pass card once after the user experiences core Lock Screen value.
     func offerPaywallAfterFirstLockScreenSuccess() async {
         analytics.tryCompleteActivation()
+        analytics.firstLockScreenActivated(
+            templateId: settingsStore.settings.template.rawValue,
+            source: "app"
+        )
+        guard !purchases.hasProFeatures,
+              triggers.claimFirstLockScreenSuccess(),
+              triggers.allowsAutomaticPrompt()
+        else { return }
+        showProSuggestion = true
     }
 
     func checkLapsedTrialPaywall() {
         purchases.refreshTrialState()
-        enforceTemplateEntitlement(purchases.entitlement)
-        // An expired preview must not open a paywall over a foreground return.
+        _ = enforceOrRestoreProPreferences(purchases.entitlement)
+        // Expired Ad Pass or trial must never automatically launch an ad or blocking modal.
     }
 
     func recordPaywallDismissal() {
@@ -330,16 +390,6 @@ final class AppEnvironment: ObservableObject {
         }
     }
 
-    /// Installing the widget earns a fresh 24-hour Pro window, and re-arms the
-    /// prompt for when that window closes.
-    func grantWidgetInstallRewardIfNeeded() {
-        guard triggers.claimWidgetInstallReward() else { return }
-        guard !purchases.isPro else { return }
-        purchases.grantWidgetInstallTrial()
-        triggers.rearmTrialExpiredPrompt()
-        analytics.temporaryTrialStarted(source: "widget_install")
-    }
-
     @discardableResult
     func verifyWidgetInstallation() async -> Bool {
         guard !isCheckingWidgetConfiguration else { return isWidgetInstalled }
@@ -373,8 +423,8 @@ final class AppEnvironment: ObservableObject {
         if isLockScreenWidgetInstalled && !wasLockScreenConfirmed {
             appGroup.defaults?.set(true, forKey: "widget.lock_screen.confirmed")
             analytics.widgetInstalledConfirmed(method: "os_configuration")
+            analytics.firstLockScreenActivated(templateId: settingsStore.settings.template.rawValue, source: "widget")
         }
-        grantWidgetInstallRewardIfNeeded()
         return true
     }
 
@@ -386,9 +436,13 @@ final class AppEnvironment: ObservableObject {
         dashboard.refreshSelectionFromSharedDefaults()
         settingsStore.refreshFromSharedDefaults()
         purchases.refreshTrialState()
-        // A free trial that ended while the app was away closes Pro now.
-        enforceTemplateEntitlement(purchases.entitlement)
-        offerPaywallAfterStarterTrialIfNeeded()
+        syncAnalyticsEntitlement(purchases.entitlement)
+        ads.updateEntitlement(
+            hasAdFreeAccess: purchases.hasAdFreeAccess,
+            canWatchRewardedAd: purchases.canWatchRewardedAd,
+            resolved: purchases.hasResolvedEntitlement
+        )
+        _ = enforceOrRestoreProPreferences(purchases.entitlement)
         liveActivity.refreshState()
         recordStaleActivityIfNeeded()
         analytics.flushQueuedEvents()
@@ -407,7 +461,7 @@ final class AppEnvironment: ObservableObject {
             await ensureLiveActivityStarted(reason: "foreground_recovery")
             _ = await verifyWidgetInstallation()
             await purchases.refreshEntitlement()
-            reminderSync.updateEntitlement(isPro: purchases.isPro)
+            reminderSync.updateEntitlement(isPro: purchases.hasProFeatures)
             await reminderSync.synchronize()
         }
         consumeShortcutLimitSignal()
@@ -422,6 +476,7 @@ final class AppEnvironment: ObservableObject {
 
     func handle(_ url: URL) {
         guard let link = DeepLink(url: url) else { return }
+        ads.setDeepLinkPending(true)
         pendingDeepLink = link
         if let source = link.source {
             latestEntrySource = source
@@ -492,6 +547,10 @@ final class AppEnvironment: ObservableObject {
         paywallRequest = PaywallRequest(source: source)
     }
 
+    func setPendingProPreview(_ preview: ProPreviewDraft?) {
+        pendingProPreview = preview
+    }
+
     func registerPendingPurchase(
         productId: String,
         source: String,
@@ -517,13 +576,22 @@ final class AppEnvironment: ObservableObject {
         _ entitlement: Entitlement,
         transaction: StoreKit.Transaction?
     ) async {
-        analytics.isPremium = entitlement.isPro
-        reminderSync.updateEntitlement(isPro: purchases.isPro)
-        ads.updateEntitlement(isPro: entitlement.isPro, resolved: purchases.hasResolvedEntitlement)
-        analytics.trialType = entitlement.temporaryTrialActive ? "temporary_pro_24h" : "none"
-        enforceTemplateEntitlement(entitlement)
+        syncAnalyticsEntitlement(entitlement)
+        reminderSync.updateEntitlement(isPro: entitlement.hasProFeatures)
+        ads.updateEntitlement(
+            hasAdFreeAccess: entitlement.hasAdFreeAccess,
+            canWatchRewardedAd: entitlement.canWatchRewardedAd,
+            resolved: purchases.hasResolvedEntitlement
+        )
+        _ = enforceOrRestoreProPreferences(entitlement)
         smartLockScreen.refresh()
-        guard entitlement.isPro, let context = pendingPurchaseContext else { return }
+        dashboard.publish()
+
+        if let transaction, entitlement.hasPaidEntitlement {
+            trackTrialLifecycleIfNeeded(entitlement: entitlement, transaction: transaction)
+        }
+
+        guard entitlement.hasPaidEntitlement, let context = pendingPurchaseContext else { return }
         if let transaction {
             let trialState: AnalyticsService.VerifiedTrialState
             if #available(iOS 17.2, *) {
@@ -568,27 +636,150 @@ final class AppEnvironment: ObservableObject {
         appGroup.defaults?.removeObject(forKey: Self.pendingPurchaseKey)
     }
 
-    private static let starterTrialPaywallShownKey = "locktodonote.starter_pro_trial.paywall_shown.v1"
+    private func handleTemplateAdPassEarned(
+        template: LockScreenTemplate,
+        rewardToken: String,
+        entryPoint: String,
+        adRequestId: String
+    ) -> (isRenewal: Bool, expiresAt: Date, restoredPreferences: Bool)? {
+        let outcome = purchases.grantTemplateAdPass(for: template, rewardToken: rewardToken)
+        guard case .granted(let isRenewal, let expiresAt, let grantCount) = outcome else {
+            return nil
+        }
 
-    /// The moment the starter trial ends is the moment Pro is worth most:
-    /// show the paywall once, then never again for this reason.
-    private func offerPaywallAfterStarterTrialIfNeeded() {
-        guard purchases.starterTrialEnded, !needsOnboarding,
-              appGroup.defaults?.bool(forKey: Self.starterTrialPaywallShownKey) != true else { return }
-        appGroup.defaults?.set(true, forKey: Self.starterTrialPaywallShownKey)
-        reminderSync.updateEntitlement(isPro: purchases.isPro)
-        requestPaywall(source: "starter_trial_ended")
+        appGroup.defaults?.set("template_ad_pass", forKey: Self.previousTrialKindKey)
+        syncAnalyticsEntitlement(purchases.entitlement)
+
+        if isRenewal {
+            analytics.rewardedPassRenewed(entryPoint: entryPoint, requestId: adRequestId, grantCount: grantCount)
+        } else {
+            analytics.rewardedPassGranted(entryPoint: entryPoint, requestId: adRequestId, grantCount: grantCount)
+        }
+
+        let restored = enforceOrRestoreProPreferences(purchases.entitlement)
+        if restored.any {
+            analytics.rewardedPassRestored(
+                restoredTemplate: restored.template,
+                restoredTheme: restored.theme,
+                restoredPhotoActions: restored.photoActions
+            )
+        }
+
+        // Apply any previewed template matching the unlocked template right away.
+        if let preview = pendingProPreview, preview.template.adPassKey == template.adPassKey {
+            Task { @MainActor [weak self] in
+                _ = await self?.applyPendingProValue()
+            }
+        }
+
+        showProSuggestion = false
+        dashboard.publish()
+        smartLockScreen.refresh()
+        return (isRenewal: isRenewal, expiresAt: expiresAt, restoredPreferences: restored.any)
     }
 
-    private func enforceTemplateEntitlement(_ entitlement: Entitlement) {
-        // Accent themes were open during the trial; return to the default.
-        if purchases.starterTrialEnded, !entitlement.canUse(.themes), themeStore.colorTheme != .default {
+    private func syncAnalyticsEntitlement(_ entitlement: Entitlement) {
+        analytics.isPremium = entitlement.hasPaidEntitlement
+        analytics.entitlementState = entitlement.entitlementStateLabel
+        analytics.trialType = Self.analyticsTrialType(for: entitlement)
+    }
+
+    private static func analyticsTrialType(for entitlement: Entitlement) -> String {
+        if entitlement.isStoreKitFreeTrial { return "storekit_free_trial" }
+        if entitlement.hasAdPass { return "rewarded_ad_pass" }
+        if entitlement.hasAnyTemplateAdPass { return "template_ad_pass" }
+        if entitlement.hasStarterTrial { return "legacy_starter_trial" }
+        if entitlement.temporaryTrialActive { return "temporary_pro_24h" }
+        return "none"
+    }
+
+    private func trackTrialLifecycleIfNeeded(entitlement: Entitlement, transaction: StoreKit.Transaction) {
+        guard let defaults = appGroup.defaults else { return }
+        let txID = String(transaction.id)
+        let originalID = String(transaction.originalID)
+        let env = transaction.environment.rawValue.lowercased()
+
+        if entitlement.isStoreKitFreeTrial {
+            if defaults.string(forKey: Self.trialStartedTransactionKey) != txID {
+                defaults.set(txID, forKey: Self.trialStartedTransactionKey)
+                defaults.set("storekit_trial", forKey: Self.previousTrialKindKey)
+                analytics.trialStarted(
+                    productId: transaction.productID,
+                    source: pendingPurchaseContext?.source ?? "paywall",
+                    attemptId: pendingPurchaseContext?.attemptId
+                )
+            }
+        } else if let previous = defaults.string(forKey: Self.previousTrialKindKey),
+                  !previous.isEmpty,
+                  defaults.string(forKey: Self.trialConvertedTransactionKey) != originalID {
+            defaults.set(originalID, forKey: Self.trialConvertedTransactionKey)
+            analytics.trialConverted(
+                productId: transaction.productID,
+                previousAccess: previous,
+                environment: env
+            )
+        }
+    }
+
+    private struct RestoredPreferencesSummary {
+        var template = false
+        var theme = false
+        var photoActions = false
+        var any: Bool { template || theme || photoActions }
+    }
+
+    /// Safely transitions between Pro and Free display states without EVER deleting
+    /// user records, photos, layouts, schedules, or settings, and restores saved
+    /// Pro visual preferences when Pro or Ad Pass is renewed.
+    @discardableResult
+    private func enforceOrRestoreProPreferences(_ entitlement: Entitlement) -> RestoredPreferencesSummary {
+        var restored = RestoredPreferencesSummary()
+        let appGroup = self.appGroup
+
+        // 1. Restore preserved template whenever THAT template becomes unlocked again
+        //    (via Paid Pro, legacy global Ad Pass, or its own per-template Ad Pass).
+        if let savedTemplate = preservationStore.savedTemplate,
+           entitlement.canUse(template: savedTemplate),
+           settingsStore.settings.template == .default,
+           pendingProPreview == nil {
+            settingsStore.settings.template = savedTemplate
+            preservationStore.savedTemplate = nil
+            restored.template = true
+        }
+
+        // 2. Restore preserved color theme only when global themes feature is unlocked.
+        if entitlement.canUse(.themes),
+           let savedThemeRaw = preservationStore.savedColorThemeRawValue,
+           themeStore.colorTheme == .default {
+            themeStore.colorTheme = AppColorTheme(fromStored: savedThemeRaw)
+            preservationStore.savedColorThemeRawValue = nil
+            restored.theme = true
+        }
+
+        // 3. Track Photo Quick Actions restoration when Photo Quick Actions Pro unlocks.
+        if entitlement.canUsePhotoQuickActionsPro {
+            let photoConfig = PhotoQuickActionStore(store: appGroup).loadConfig()
+            let hasProPhotoConfig = photoConfig.buttons.count > PhotoQuickActionResolver.freeMaxButtons
+                || photoConfig.buttons.contains(where: { $0.mode == .timerRecord || $0.dailyGoal != nil || $0.remindAfterMinutes != nil })
+                || photoConfig.title != nil
+                || photoConfig.anchorDate != nil
+            if hasProPhotoConfig {
+                restored.photoActions = true
+            }
+        }
+
+        // 4. Safe display fallback for expired preferences: preserve before switching, never delete data.
+        if !entitlement.canUse(.themes), themeStore.colorTheme != .default {
+            preservationStore.savedColorThemeRawValue = themeStore.colorTheme.rawValue
             themeStore.colorTheme = .default
         }
-        guard let feature = settingsStore.settings.template.proFeature,
-              !entitlement.canUse(feature)
-        else { return }
-        settingsStore.settings.template = .default
+        if !entitlement.canUse(template: settingsStore.settings.template) {
+            preservationStore.savedTemplate = settingsStore.settings.template
+            settingsStore.settings.template = .default
+        }
+
+        Task { await PhotoQuickReminderScheduler.reschedule(store: appGroup) }
+        return restored
     }
 
     @discardableResult
@@ -651,12 +842,11 @@ final class AppEnvironment: ObservableObject {
     }
 
     private func consumeShortcutLimitSignal() {
-        guard !purchases.isPro,
+        guard !purchases.hasProFeatures,
               appGroup.defaults?.bool(forKey: AppGroupKeys.shortcutLimitReached) == true
         else { return }
         appGroup.defaults?.set(false, forKey: AppGroupKeys.shortcutLimitReached)
-        // The Shortcut already reports its limit. Do not surprise the user with
-        // an upgrade alert on a later return; manual app capture remains free.
+        showShortcutLimitPrompt = true
     }
 
     private func hasContent(on date: Date) -> Bool {

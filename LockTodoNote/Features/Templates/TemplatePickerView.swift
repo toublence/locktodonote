@@ -14,6 +14,7 @@ struct TemplatePickerView: View {
     @Environment(\.palette) private var palette
 
     @State private var infoTemplate: LockScreenTemplate?
+    @State private var pendingPaywallDraft: ProPreviewDraft?
 
     private let columns = [GridItem(.adaptive(minimum: 150), spacing: 12)]
 
@@ -36,13 +37,18 @@ struct TemplatePickerView: View {
         .navigationTitle(appString(localized: "template.title", defaultValue: "Lock Screen template"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .sheet(item: $infoTemplate) { template in
-            ProTemplateInfoSheet(template: template) { draft in
-                infoTemplate = nil
+        .sheet(item: $infoTemplate, onDismiss: {
+            if let draft = pendingPaywallDraft {
+                pendingPaywallDraft = nil
                 environment.requestPaywall(
                     source: "lock_screen_template",
                     preview: draft
                 )
+            }
+        }) { template in
+            ProTemplateInfoSheet(template: template) { draft in
+                pendingPaywallDraft = draft
+                infoTemplate = nil
             }
             .environment(\.palette, palette)
         }
@@ -67,60 +73,130 @@ struct TemplatePickerView: View {
     }
 }
 
+/// Unified 5-state status label for every Lock Screen template:
+/// - Default free (`calendarItems`)
+/// - Pro active (Paid Pro, StoreKit free trial, legacy Starter Trial, legacy global Ad Pass)
+/// - Per-template Ad Pass active (`이용 중 · ... 남음`)
+/// - Per-template Ad Pass expired (`이용권 만료 · 다시 이용하기`)
+/// - Locked / never unlocked (`광고 보고 이용하기`)
+enum TemplateAccessStatus {
+    case freeDefault
+    case proActive
+    case adPassActive(remaining: TimeInterval)
+    case adPassExpired
+    case watchAdToUnlock
+
+    @MainActor
+    static func resolve(
+        for template: LockScreenTemplate,
+        purchases: PurchaseService,
+        at date: Date
+    ) -> TemplateAccessStatus {
+        let canonical = template.adPassKey
+        if !canonical.supportsRewardedAdUnlock {
+            return .freeDefault
+        }
+        if purchases.hasProFeatures {
+            return .proActive
+        }
+        let state = purchases.templatePassState(for: canonical, at: date)
+        if state.isActive && state.remainingSeconds > 0 {
+            return .adPassActive(remaining: state.remainingSeconds)
+        }
+        if state.wasEverGranted {
+            return .adPassExpired
+        }
+        return .watchAdToUnlock
+    }
+
+    var badgeText: String {
+        switch self {
+        case .freeDefault:
+            return appString(localized: "template.status.free", defaultValue: "Free")
+        case .proActive:
+            return appString(localized: "template.status.proActive", defaultValue: "Pro active")
+        case .adPassActive(let remaining):
+            return String(
+                format: appString(localized: "template.status.activeWithRemaining", defaultValue: "Active · %1$@"),
+                locale: appLocale(),
+                AdPassTimeFormatter.remaining(remaining)
+            )
+        case .adPassExpired:
+            return appString(localized: "template.status.expiredRenew", defaultValue: "Expired · Renew with ad")
+        case .watchAdToUnlock:
+            return appString(localized: "template.status.watchAd", defaultValue: "Watch ad to unlock")
+        }
+    }
+
+    var isAccentHighlighted: Bool {
+        switch self {
+        case .proActive, .adPassActive: true
+        case .freeDefault, .adPassExpired, .watchAdToUnlock: false
+        }
+    }
+}
+
 private struct TemplateCard: View {
     let template: LockScreenTemplate
     let isSelected: Bool
     let isLocked: Bool
     let onTap: () -> Void
 
+    @EnvironmentObject private var purchases: PurchaseService
     @Environment(\.palette) private var palette
 
     var body: some View {
-        Button(action: onTap) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Image(systemName: isLocked ? "lock.fill" : template.symbolName)
-                        .font(.title3)
-                        .foregroundStyle(isLocked ? palette.textTertiary : palette.accent)
-                    Spacer()
-                    if isSelected {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(palette.accent)
+        TimelineView(.periodic(from: .now, by: AdPassTimeFormatter.tickInterval)) { context in
+            let status = TemplateAccessStatus.resolve(for: template, purchases: purchases, at: context.date)
+            Button(action: onTap) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Image(systemName: isLocked ? "lock.fill" : template.symbolName)
+                            .font(.title3)
+                            .foregroundStyle(isLocked ? palette.textTertiary : palette.accent)
+                        Spacer()
+                        if isSelected {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(palette.accent)
+                        }
                     }
-                }
-                Text(template.displayName)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(palette.textPrimary)
-                    .multilineTextAlignment(.leading)
-                if template.requiresPro {
-                    Text(appString(localized: "template.pro", defaultValue: "Pro"))
-                        .font(.caption2.weight(.bold))
+                    Text(template.displayName)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(palette.textPrimary)
+                        .multilineTextAlignment(.leading)
+
+                    Text(status.badgeText)
+                        .font(.caption2.weight(.semibold))
+                        .lineLimit(2)
                         .padding(.horizontal, 7)
-                        .padding(.vertical, 2)
-                        .background(palette.accentSoft, in: Capsule())
-                        .foregroundStyle(palette.accent)
+                        .padding(.vertical, 3)
+                        .background(
+                            status.isAccentHighlighted ? palette.accentSoft : palette.surfaceSoft,
+                            in: Capsule()
+                        )
+                        .foregroundStyle(status.isAccentHighlighted ? palette.accent : palette.textSecondary)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(14)
+                .background(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(palette.surface)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(isSelected ? palette.accent : palette.border, lineWidth: isSelected ? 2 : 1)
+                )
+                .contentShape(Rectangle())
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(14)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(palette.surface)
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+            .accessibilityHint(
+                isLocked
+                    ? appString(localized: "template.lockedHint", defaultValue: "Requires Pro")
+                    : ""
             )
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(isSelected ? palette.accent : palette.border, lineWidth: isSelected ? 2 : 1)
-            )
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityHint(
-            isLocked
-                ? appString(localized: "template.lockedHint", defaultValue: "Requires Pro")
-                : ""
-        )
     }
 }
 
@@ -133,6 +209,7 @@ struct ProTemplateInfoSheet: View {
     @EnvironmentObject private var analytics: AnalyticsService
     @EnvironmentObject private var environment: AppEnvironment
     @EnvironmentObject private var purchases: PurchaseService
+    @EnvironmentObject private var ads: AdService
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
 
@@ -147,120 +224,171 @@ struct ProTemplateInfoSheet: View {
     @State private var didLogPreview = false
     @State private var didInteract = false
     @State private var photoError: String?
+    @State private var screenToken = UUID()
+    @State private var isShowingPhotoPicker = false
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 20) {
-                Text(template.displayName)
-                    .font(.title2.weight(.bold))
-                    .foregroundStyle(palette.textPrimary)
-                    .padding(.top, 12)
+            VStack(spacing: 14) {
+                ScrollView {
+                    VStack(spacing: 16) {
+                        Text(template.displayName)
+                            .font(.title2.weight(.bold))
+                            .foregroundStyle(palette.textPrimary)
+                            .padding(.top, 8)
 
-                if template == .photoQuickActions {
-                    ScrollView {
-                        PhotoQuickActionsPromoView(freeDayUsed: purchases.starterTrialEnded)
-                            .padding(.vertical, 4)
-                    }
-                    .onAppear {
-                        guard !didLogPreview else { return }
-                        didLogPreview = true
-                        analytics.proPreviewViewed(template.rawValue)
-                    }
-                } else {
-                    DashboardPreviewCard(
-                        snapshot: previewSnapshot,
-                        previewImageData: previewImageData
-                    )
-                    .onAppear {
-                        guard !didLogPreview else { return }
-                        didLogPreview = true
-                        analytics.proPreviewViewed(template.rawValue)
-                    }
-
-                    if template == .imageMemo || template == .imageTodo {
-                        PhotosPicker(selection: $photoItem, matching: .images) {
-                            Label(
-                                bilingualString(korean: "사진 선택", english: "Choose a photo"),
-                                systemImage: "photo.on.rectangle"
+                        if template == .photoQuickActions {
+                            PhotoQuickActionsPromoView(freeDayUsed: purchases.starterTrialEnded)
+                                .padding(.vertical, 4)
+                                .onAppear {
+                                    guard !didLogPreview else { return }
+                                    didLogPreview = true
+                                    analytics.proPreviewViewed(template.rawValue)
+                                }
+                        } else {
+                            DashboardPreviewCard(
+                                snapshot: previewSnapshot,
+                                previewImageData: previewImageData
                             )
-                            .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.bordered)
-                        .onChange(of: photoItem) { item in
-                            guard let item else { return }
-                            Task {
-                                do {
-                                    guard let data = try await item.loadTransferable(type: Data.self) else {
-                                        throw PhotoPreviewError.emptyData
-                                    }
-                                    previewImageData = data
-                                    trackInteraction()
-                                } catch {
-                                    photoError = appString(
-                                        localized: "image.loadFailed",
-                                        defaultValue: "That photo could not be loaded. Please choose another one."
+                            .onAppear {
+                                guard !didLogPreview else { return }
+                                didLogPreview = true
+                                analytics.proPreviewViewed(template.rawValue)
+                            }
+
+                            if template == .imageMemo || template == .imageTodo {
+                                Button {
+                                    isShowingPhotoPicker = true
+                                } label: {
+                                    Label(
+                                        bilingualString(korean: "사진 선택", english: "Choose a photo"),
+                                        systemImage: "photo.on.rectangle"
                                     )
+                                    .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.bordered)
+                                .photosPicker(
+                                    isPresented: $isShowingPhotoPicker,
+                                    selection: $photoItem,
+                                    matching: .images
+                                )
+                                .onChange(of: isShowingPhotoPicker) { active in
+                                    ads.setPhotoPickerActive(active)
+                                }
+                                .onChange(of: photoItem) { item in
+                                    guard let item else { return }
+                                    Task {
+                                        do {
+                                            guard let data = try await item.loadTransferable(type: Data.self) else {
+                                                throw PhotoPreviewError.emptyData
+                                            }
+                                            previewImageData = data
+                                            trackInteraction()
+                                        } catch {
+                                            photoError = appString(
+                                                localized: "image.loadFailed",
+                                                defaultValue: "That photo could not be loaded. Please choose another one."
+                                            )
+                                        }
+                                    }
                                 }
                             }
+
+                            if template == .ddayMemo {
+                                VStack(spacing: 12) {
+                                    TextField(
+                                        bilingualString(korean: "제목", english: "Title"),
+                                        text: $previewTitle
+                                    )
+                                    DatePicker(
+                                        bilingualString(korean: "날짜", english: "Date"),
+                                        selection: $previewDate,
+                                        displayedComponents: .date
+                                    )
+                                    TextField(
+                                        bilingualString(korean: "메모", english: "Memo"),
+                                        text: $previewMemo,
+                                        axis: .vertical
+                                    )
+                                    .lineLimit(2...4)
+                                }
+                                .textFieldStyle(.roundedBorder)
+                                .onChange(of: previewTitle) { _ in trackInteraction() }
+                                .onChange(of: previewMemo) { _ in trackInteraction() }
+                                .onChange(of: previewDate) { _ in trackInteraction() }
+                            }
+
+                            VStack(spacing: 3) {
+                                Text(bilingualString(korean: "미리보기입니다.", english: "This is a preview."))
+                                Text(appString(
+                                    localized: "template.previewApplyNotice",
+                                    defaultValue: "Unlock with Pro or a 24-hour ad pass to apply this card to your Lock Screen."
+                                ))
+                            }
+                            .font(.caption.weight(.semibold))
+                            .multilineTextAlignment(.center)
+                            .foregroundStyle(palette.textSecondary)
+
+                            Text(template.proDescription)
+                                .font(.subheadline)
+                                .multilineTextAlignment(.center)
+                                .foregroundStyle(palette.textSecondary)
+                                .padding(.horizontal, 16)
                         }
                     }
+                }
 
-                    if template == .ddayMemo {
-                        VStack(spacing: 12) {
-                            TextField(
-                                bilingualString(korean: "제목", english: "Title"),
-                                text: $previewTitle
-                            )
-                            DatePicker(
-                                bilingualString(korean: "날짜", english: "Date"),
-                                selection: $previewDate,
-                                displayedComponents: .date
-                            )
-                            TextField(
-                                bilingualString(korean: "메모", english: "Memo"),
-                                text: $previewMemo,
-                                axis: .vertical
-                            )
-                            .lineLimit(2...4)
+                VStack(spacing: 10) {
+                    Button { onUpgrade(previewDraft) } label: {
+                        VStack(spacing: 2) {
+                            Text(template.proCTA)
+                                .font(.headline)
+                            Text(appString(localized: "template.includedInPro", defaultValue: "Included with LockTodoNote Pro"))
+                                .font(.caption)
                         }
-                        .textFieldStyle(.roundedBorder)
-                        .onChange(of: previewTitle) { _ in trackInteraction() }
-                        .onChange(of: previewMemo) { _ in trackInteraction() }
-                        .onChange(of: previewDate) { _ in trackInteraction() }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 54)
                     }
+                    .background(palette.accent, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .foregroundStyle(palette.onPrimary)
 
-                    VStack(spacing: 3) {
-                        Text(bilingualString(korean: "미리보기입니다.", english: "This is a preview."))
-                        Text(bilingualString(
-                            korean: "Pro 구매 후 잠금화면에 적용됩니다.",
-                            english: "It will be applied to your Lock Screen after purchasing Pro."
-                        ))
+                    if purchases.canWatchRewardedAd(for: template) {
+                        let passState = purchases.templatePassState(for: template)
+                        Button {
+                            environment.setPendingProPreview(previewDraft)
+                            ads.requestRewardedAd(
+                                for: template,
+                                entryPoint: "pro_template_sheet",
+                                screenToken: screenToken
+                            )
+                        } label: {
+                            VStack(spacing: 2) {
+                                Label(
+                                    passState.wasEverGranted
+                                        ? AdPassTimeFormatter.watchTemplateRenewCTA
+                                        : AdPassTimeFormatter.watchTemplateCTA,
+                                    systemImage: "play.rectangle.fill"
+                                )
+                                .font(.subheadline.weight(.semibold))
+                                Text(appString(
+                                    localized: "adPass.templateOnlyCaption",
+                                    defaultValue: "Unlocks this template only · No auto-billing"
+                                ))
+                                .font(.caption2)
+                                .foregroundStyle(palette.textSecondary)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                        }
+                        .background(palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .stroke(palette.accent.opacity(0.45), lineWidth: 1)
+                        )
+                        .foregroundStyle(palette.accent)
+                        .accessibilityIdentifier("templateSheet.watchRewardedAd")
                     }
-                    .font(.caption.weight(.semibold))
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(palette.textSecondary)
-
-                    Text(template.proDescription)
-                        .font(.subheadline)
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(palette.textSecondary)
-                        .padding(.horizontal, 24)
                 }
-
-                if template != .photoQuickActions { Spacer() }
-
-                Button { onUpgrade(previewDraft) } label: {
-                    VStack(spacing: 2) {
-                        Text(template.proCTA)
-                            .font(.headline)
-                        Text(appString(localized: "template.includedInPro", defaultValue: "Included with LockTodoNote Pro"))
-                            .font(.caption)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 56)
-                }
-                .background(palette.accent, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .foregroundStyle(palette.onPrimary)
 
                 Button(appString(localized: "common.notNow", defaultValue: "Not now")) { dismiss() }
                     .font(.subheadline)
@@ -281,12 +409,23 @@ struct ProTemplateInfoSheet: View {
                 }
             }
         }
+        .overlay {
+            RewardedAdOverlayView(screenToken: screenToken)
+        }
         .presentationDetents([.large])
         .onAppear {
             environment.isProInfoPresented = true
             analytics.proInfoSheetViewed(template.rawValue)
         }
-        .onDisappear { environment.isProInfoPresented = false }
+        .onDisappear {
+            environment.isProInfoPresented = false
+            ads.setPhotoPickerActive(false)
+            ads.screenDidDisappear(screenToken: screenToken)
+        }
+        .onChange(of: ads.adPassGrantNotification) { grant in
+            guard let grant, grant.template.adPassKey == template.adPassKey else { return }
+            dismiss()
+        }
         .alert(
             photoError ?? "",
             isPresented: Binding(

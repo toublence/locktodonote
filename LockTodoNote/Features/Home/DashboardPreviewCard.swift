@@ -11,6 +11,7 @@ struct DashboardPreviewCard: View {
     var previewImageData: Data? = nil
 
     @EnvironmentObject private var environment: AppEnvironment
+    @EnvironmentObject private var purchases: PurchaseService
 
     var body: some View {
         Group {
@@ -46,7 +47,10 @@ struct DashboardPreviewCard: View {
                     PreviewItems(snapshot: snapshot, mode: .memo, usesDdayMemo: true)
                 }
             case .photoQuickActions:
-                PhotoQuickActionsPreview(state: PhotoQuickActionStore(store: environment.appGroup).activityState())
+                PhotoQuickActionsPreview(
+                    state: PhotoQuickActionStore(store: environment.appGroup)
+                        .activityState(hasProFeatures: purchases.canUsePhotoQuickActionsPro)
+                )
             }
         }
         .foregroundStyle(.white)

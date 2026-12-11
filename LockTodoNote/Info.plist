@@ -39,6 +39,8 @@
 	</array>
 	<key>GADApplicationIdentifier</key>
 	<string>ca-app-pub-6169297934919363~4721414955</string>
+	<key>GADRewardedAdUnitID</key>
+	<string>ca-app-pub-6169297934919363/1584047853</string>
 	<key>SKAdNetworkItems</key>
 	<array>
 		<dict>

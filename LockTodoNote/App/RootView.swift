@@ -11,6 +11,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var selectedDestination: PrimaryDestination = .today
+    @State private var adPassToastMessage: String?
 
     var body: some View {
         let palette = themeStore.palette(for: colorScheme)
@@ -24,12 +25,57 @@ struct RootView: View {
                 if DeviceQASupport.isEnabled, !ProcessInfo.processInfo.arguments.contains("-store-shot-seed") { DeviceQADiagnosticsView() }
             }
             #endif
+            .overlay {
+                if environment.paywallRequest == nil && !environment.isProInfoPresented && !ads.isPaywallActive {
+                    RewardedAdOverlayView()
+                        .environment(\.palette, palette)
+                }
+            }
             .tint(palette.accent)
             .environment(\.palette, palette)
             .background(palette.background)
             .safeAreaInset(edge: .top, spacing: 0) {
                 StorageWarningBanner()
                     .environment(\.palette, palette)
+            }
+            .onChange(of: selectedDestination) { destination in
+                ads.setSettingsOrPermissionActive(destination == .settings)
+            }
+            .onChange(of: ads.adPassGrantNotification) { notification in
+                guard let notification else { return }
+                // Paywall handles its own confirmation when open; RootView handles direct Settings/Today/Template grants.
+                guard environment.paywallRequest == nil && !ads.isPaywallActive else { return }
+                let templateName = notification.template.displayName
+                let durationText = AdPassTimeFormatter.durationLabel
+                adPassToastMessage = notification.restoredPreferences
+                    ? String(
+                        format: appString(
+                            localized: "adPass.templateGrantedRestoredMessage",
+                            defaultValue: "%1$@ is unlocked for %2$@ and your previous settings have been restored."
+                        ),
+                        templateName,
+                        durationText
+                    )
+                    : String(
+                        format: appString(
+                            localized: "adPass.templateGrantedMessage",
+                            defaultValue: "%1$@ is now unlocked for %2$@."
+                        ),
+                        templateName,
+                        durationText
+                    )
+                ads.clearAdPassGrantNotification()
+            }
+            .alert(
+                appString(localized: "adPass.templateGrantedTitle", defaultValue: "Template unlocked"),
+                isPresented: Binding(
+                    get: { adPassToastMessage != nil },
+                    set: { if !$0 { adPassToastMessage = nil } }
+                )
+            ) {
+                Button(appString(localized: "common.ok", defaultValue: "OK")) { adPassToastMessage = nil }
+            } message: {
+                Text(adPassToastMessage ?? "")
             }
             .sheet(item: $environment.quickAddRequest) { request in
                 QuickAddSheet(mode: request.mode, date: request.date, source: request.source)

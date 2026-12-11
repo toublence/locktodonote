@@ -81,7 +81,7 @@ final class DeviceFeatureUITests: XCTestCase {
         func launchRetention(pro: Bool, ads: Bool = false) {
             app.launchArguments = ["-device-qa", "-qa-entitlement", pro ? "pro" : "free", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
             // The app open ad would cover every launch of the CRUD steps.
-            if ads { app.launchArguments.append("-device-qa-ads") }
+            if ads { app.launchArguments += ["-device-qa-ads", "-qa-bypass-app-open-throttle"] }
             app.launch()
             XCTAssertTrue(app.buttons["navigation.settings"].waitForExistence(timeout: 30))
             if app.buttons["onboarding.skip"].exists { app.buttons["onboarding.skip"].tap() }
@@ -154,12 +154,12 @@ final class DeviceFeatureUITests: XCTestCase {
         shot("retention-widget-guide-ipad")
         app.terminate(); launchRetention(pro: false, ads: true)
         wait(app.staticTexts["qa.ads"], "eligible=true", 15)
-        wait(app.staticTexts["qa.ads"], "ad_impression_observed", 60)
+        expectAppOpenImpression(in: app)
         shot("retention-official-test-app-open-ipad")
         print("RETENTION_QA: official test app open impression PASS")
         app.terminate(); launchRetention(pro: true, ads: true)
         wait(app.staticTexts["qa.ads"], "eligible=false", 15)
-        XCTAssertFalse(app.staticTexts["qa.ads"].label.contains("ad_requested"))
+        XCTAssertFalse(app.staticTexts["qa.ads"].label.contains("event=app_open_ad_request"))
         print("RETENTION_QA: Pro app open suppression PASS")
     }
 
@@ -168,7 +168,7 @@ final class DeviceFeatureUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-device-qa", "-qa-entitlement", pro ? "pro" : "free", "-uitest-reset", "-uitest-skip-onboarding", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         if timed { app.launchArguments += ["-device-qa-seed", "-device-qa-timed"] }
-        if ads { app.launchArguments.append("-device-qa-ads") }
+        if ads { app.launchArguments += ["-device-qa-ads", "-qa-bypass-app-open-throttle"] }
         app.launch()
         XCTAssertTrue(app.buttons["navigation.settings"].waitForExistence(timeout: 30))
         wait(app.staticTexts["qa.dashboard"], pro ? "QA PRO" : "QA FREE", 20)
@@ -326,14 +326,135 @@ final class DeviceFeatureUITests: XCTestCase {
         XCTAssertTrue(app.buttons["paywall.close"].waitForExistence(timeout: 10))
         shot("free-apple-reminders-paywall")
     }
+    private func expectAppOpenImpression(in app: XCUIApplication) {
+        let diagnostics = app.staticTexts["qa.ads"]
+        wait(diagnostics, "event=app_open_ad_loaded", 60)
+        wait(diagnostics, "rewarded=ready", 30)
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        wait(diagnostics, "event=app_open_ad_impression", 30)
+    }
+
+    /// Production ad units on a real device, registered as a Google test device.
+    /// No data reset; original data is archived by -device-qa and restored in tearDown.
+    /// The app refuses to present any ad until Ad Inspector proves the test-device match.
+    func test12ProductionUnitsRewardedAndAppOpenOnDevice() {
+        continueAfterFailure = false
+        restoreAfterRetentionTest = true
+        let app = XCUIApplication()
+        app.launchArguments = ["-device-qa", "-device-qa-ads", "-qa-bypass-app-open-throttle", "-qa-entitlement", "free",
+                               "-qa-production-ads", "-qa-test-device", "auto",
+                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        XCTAssertTrue(app.buttons["navigation.settings"].waitForExistence(timeout: 30))
+        if app.buttons["onboarding.skip"].exists { app.buttons["onboarding.skip"].tap() }
+        if app.buttons["paywall.close"].exists { app.buttons["paywall.close"].tap() }
+        let ads = app.staticTexts["qa.ads"]
+        func log(_ step: String) { print("PROD_AD_QA \(step): \(ads.exists ? ads.label : "qa.ads hidden") | \(app.staticTexts["qa.dashboard"].exists ? app.staticTexts["qa.dashboard"].label : "")") }
+        wait(ads, "units=production", 20)
+        wait(ads, "rewarded=ready", 60)
+        log("preloaded")
+
+        // 1. Ad Inspector opens only on a registered test device.
+        app.buttons["qa.ads.inspector"].tap()
+        let inspectorTitle = app.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] 'Ad inspector'")).firstMatch
+        XCTAssertTrue(inspectorTitle.waitForExistence(timeout: 15), "Ad Inspector must confirm this iPad is a test device")
+        shot("prod-ad-inspector")
+        print("PROD_AD_QA inspector tree: \(app.debugDescription.prefix(4000))")
+        app.buttons["Close"].firstMatch.tap()
+        wait(ads, "verified=true", 15)
+        log("verified")
+
+        /// Taps only the SDK's own close control and treats the SDK dismiss callback
+        /// (mirrored in qa.ads) as the end. Never taps the creative itself.
+        func closeFullScreenAd(_ name: String, minWait: TimeInterval, showing: String, isDone: (String) -> Bool) {
+            shot("\(name)-showing")
+            Thread.sleep(forTimeInterval: minWait)
+            let closeLabels = NSPredicate(format: "label ==[c] 'Close Advertisement' OR label ==[c] 'Continue to app' OR label ==[c] 'Close ad'")
+            let deadline = Date().addingTimeInterval(90)
+            var taps = 0
+            var sawShowing = false
+            while Date() < deadline {
+                if app.state != .runningForeground {
+                    print("PROD_AD_QA \(name) left app (click-through) state=\(app.state.rawValue)")
+                    app.activate()
+                }
+                print("PROD_AD_QA \(name) poll state=\(app.state.rawValue) taps=\(taps) label=\(ads.exists ? ads.label : "missing")")
+                let label = ads.exists ? ads.label : ""
+                if label.contains(showing) { sawShowing = true }
+                if sawShowing, !label.contains(showing), isDone(label) {
+                    print("PROD_AD_QA \(name) closed after \(taps) tap(s)"); shot("\(name)-closed"); return
+                }
+                if taps > 0 { shot("\(name)-after-tap-\(taps)") }
+                if let close = app.buttons.matching(closeLabels).allElementsBoundByIndex.first(where: { $0.exists }), taps < 4 {
+                    shot("\(name)-before-close")
+                    let frame = close.frame
+                    let window = app.windows.firstMatch.frame
+                    // The SDK reports its close control at (0,0) while the visible X sits
+                    // top-right on some creatives; alternate between the two like a finger would.
+                    let point = taps % 2 == 0 ? CGVector(dx: window.maxX - 22, dy: 36) : CGVector(dx: frame.midX, dy: frame.midY)
+                    print("PROD_AD_QA \(name) tapping: \(close.label) frame=\(frame) at=\(point)")
+                    app.coordinate(withNormalizedOffset: .zero).withOffset(point).tap()
+                    taps += 1
+                    Thread.sleep(forTimeInterval: 3)
+                    continue
+                }
+                Thread.sleep(forTimeInterval: 2)
+            }
+            print("PROD_AD_QA \(name) tree: \(app.debugDescription.prefix(6000))")
+            XCTFail("\(name) did not close")
+        }
+
+        // 2. Rewarded ad from the Photo template sheet.
+        app.buttons["navigation.today"].tap()
+        let photo = app.buttons["template.photoQuickActions"]
+        XCTAssertTrue(photo.waitForExistence(timeout: 10)); photo.tap()
+        let watch = app.buttons["templateSheet.watchRewardedAd"]
+        XCTAssertTrue(watch.waitForExistence(timeout: 10), "Locked Photo template must offer a rewarded ad")
+        shot("prod-photo-sheet")
+        watch.tap()
+        Thread.sleep(forTimeInterval: 4)
+        closeFullScreenAd("prod-rewarded-photo", minWait: 32, showing: "rewarded=presenting") { _ in true }
+        log("photo dismissed")
+        wait(ads, "rewarded=ready", 30)
+        log("next rewarded preloaded")
+        wait(app.staticTexts["qa.dashboard"], "photoQuickActions", 15)
+        log("photo granted")
+        shot("prod-photo-granted")
+
+        // 3. Debug pass lasts 60s; the template must fall back to the default afterwards.
+        wait(app.staticTexts["qa.dashboard"], "calendarItems", 90)
+        log("photo expired")
+        XCTAssertTrue(app.buttons["template.photoQuickActions"].waitForExistence(timeout: 5))
+
+        // 4. Second rewarded ad: the next one must already be preloaded after the first closed.
+        log("before second")
+        wait(ads, "rewarded=ready", 60)
+        app.buttons["template.ddayMemo"].tap()
+        XCTAssertTrue(watch.waitForExistence(timeout: 10)); watch.tap()
+        Thread.sleep(forTimeInterval: 4)
+        closeFullScreenAd("prod-rewarded-dday", minWait: 32, showing: "rewarded=presenting") { _ in true }
+        wait(app.staticTexts["qa.dashboard"], "ddayMemo", 15)
+        log("dday granted")
+
+        // 5. App Open ad on foreground return (throttle bypassed for QA only).
+        wait(ads, "event=app_open_ad_loaded", 60)
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 2)
+        app.activate()
+        Thread.sleep(forTimeInterval: 3)
+        closeFullScreenAd("prod-app-open", minWait: 6, showing: "event=app_open_ad_impression") { !$0.contains("event=app_open_ad_skipped") }
+        log("app open done")
+    }
+
     func test09AdMobTestAppOpenAndProSuppression() {
         let free = launch(pro: false, ads: true)
         wait(free.staticTexts["qa.ads"], "eligible=true", 15)
-        wait(free.staticTexts["qa.ads"], "ad_impression_observed", 60)
+        expectAppOpenImpression(in: free)
         shot("free-admob-official-test-app-open")
         let pro = launch(pro: true, ads: true)
         wait(pro.staticTexts["qa.ads"], "eligible=false", 15)
-        XCTAssertFalse(pro.staticTexts["qa.ads"].label.contains("ad_requested"))
+        XCTAssertFalse(pro.staticTexts["qa.ads"].label.contains("event=app_open_ad_request"))
         shot("pro-no-advertising")
     }
 

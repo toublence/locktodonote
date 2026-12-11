@@ -28,6 +28,32 @@ enum PhotoQuickActionRunner {
             environment.dashboard.publish()
             let store = environment.appGroup
             Task { await PhotoQuickReminderScheduler.reschedule(store: store) }
+            let actionName: String
+            let modeName: String
+            switch outcome {
+            case .completed:
+                actionName = "tap"
+                modeName = "instant"
+            case .timerStarted:
+                actionName = "timer_start"
+                modeName = "timer"
+            case .timerPaused:
+                actionName = "timer_pause"
+                modeName = "timer"
+            case .timerResumed:
+                actionName = "timer_resume"
+                modeName = "timer"
+            case .timerStopped:
+                actionName = "timer_stop"
+                modeName = "timer"
+            case .undone:
+                actionName = "undo"
+                modeName = "undo"
+            default:
+                actionName = "other"
+                modeName = "other"
+            }
+            environment.analytics.photoQuickActionUsed(action: actionName, mode: modeName, source: "app")
         }
         return outcome
     }
@@ -54,6 +80,8 @@ struct PhotoQuickActionsSettingsView: View {
     @EnvironmentObject private var cardStore: CardStore
     @EnvironmentObject private var dashboard: DashboardCoordinator
     @EnvironmentObject private var settingsStore: LockScreenSettingsStore
+    @EnvironmentObject private var purchases: PurchaseService
+    @EnvironmentObject private var ads: AdService
     @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
 
@@ -68,8 +96,11 @@ struct PhotoQuickActionsSettingsView: View {
     @State private var didLoad = false
     @State private var editMode: EditMode = .inactive
     @State private var usesAnchorDate = false
+    @State private var paywallRequest: PaywallRequest?
+    @State private var screenToken = UUID()
 
     private var quickStore: PhotoQuickActionStore { PhotoQuickActionStore(store: environment.appGroup) }
+    private var hasPro: Bool { purchases.canUsePhotoQuickActionsPro }
 
     var body: some View {
         NavigationStack {
@@ -89,22 +120,44 @@ struct PhotoQuickActionsSettingsView: View {
                 }
 
                 Section {
-                    TextField(
-                        bilingualString(korean: "예: 민지", english: "e.g. Mia"),
-                        text: Binding(get: { draft.title ?? "" }, set: { draft.title = String($0.prefix(20)) })
-                    )
-                    .accessibilityIdentifier("photoQuick.title")
-                    Toggle(bilingualString(korean: "날짜부터 며칠째인지 표시 (D+)", english: "Show days since a date (D+)"),
-                           isOn: Binding(get: { usesAnchorDate }, set: { on in
-                               usesAnchorDate = on
-                               draft.anchorDate = on ? (draft.anchorDate ?? Calendar.current.startOfDay(for: Date())) : nil
-                           }))
-                    if usesAnchorDate {
-                        DatePicker(
-                            bilingualString(korean: "기준 날짜", english: "Start date"),
-                            selection: Binding(get: { draft.anchorDate ?? Date() }, set: { draft.anchorDate = $0 }),
-                            displayedComponents: .date
+                    if hasPro {
+                        TextField(
+                            bilingualString(korean: "예: 민지", english: "e.g. Mia"),
+                            text: Binding(get: { draft.title ?? "" }, set: { draft.title = String($0.prefix(20)) })
                         )
+                        .accessibilityIdentifier("photoQuick.title")
+                        Toggle(bilingualString(korean: "날짜부터 며칠째인지 표시 (D+)", english: "Show days since a date (D+)"),
+                               isOn: Binding(get: { usesAnchorDate }, set: { on in
+                                   usesAnchorDate = on
+                                   draft.anchorDate = on ? (draft.anchorDate ?? Calendar.current.startOfDay(for: Date())) : nil
+                               }))
+                        if usesAnchorDate {
+                            DatePicker(
+                                bilingualString(korean: "기준 날짜", english: "Start date"),
+                                selection: Binding(get: { draft.anchorDate ?? Date() }, set: { draft.anchorDate = $0 }),
+                                displayedComponents: .date
+                            )
+                        }
+                    } else {
+                        Button {
+                            paywallRequest = PaywallRequest(source: "photo_quick_action_header")
+                        } label: {
+                            HStack {
+                                Label(
+                                    appString(localized: "photoQuick.proHeaderRow", defaultValue: "Custom name & D+ day counter"),
+                                    systemImage: "lock.fill"
+                                )
+                                .foregroundStyle(palette.textPrimary)
+                                Spacer()
+                                Text(appString(localized: "template.pro", defaultValue: "Pro"))
+                                    .font(.caption2.weight(.bold))
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 3)
+                                    .background(palette.accentSoft, in: Capsule())
+                                    .foregroundStyle(palette.accent)
+                            }
+                        }
+                        .accessibilityIdentifier("photoQuick.header.proGate")
                     }
                 } header: {
                     Text(bilingualString(korean: "잠금화면 맨 윗줄", english: "Top line on the Lock Screen"))
@@ -124,11 +177,27 @@ struct PhotoQuickActionsSettingsView: View {
                 }
 
                 Section {
-                    ForEach(draft.buttons) { button in
+                    ForEach(Array(draft.buttons.enumerated()), id: \.element.id) { index, button in
+                        let lockedForFree = !hasPro && index >= PhotoQuickActionResolver.freeMaxButtons
                         Button {
-                            editingButton = button
+                            if lockedForFree {
+                                paywallRequest = PaywallRequest(source: "photo_quick_action_limit")
+                            } else {
+                                editingButton = button
+                            }
                         } label: {
-                            PhotoQuickButtonRow(button: button, appGroup: environment.appGroup, palette: palette)
+                            HStack(spacing: 8) {
+                                PhotoQuickButtonRow(button: button, appGroup: environment.appGroup, palette: palette)
+                                    .opacity(lockedForFree ? 0.65 : 1)
+                                if lockedForFree {
+                                    Text(appString(localized: "template.pro", defaultValue: "Pro"))
+                                        .font(.caption2.weight(.bold))
+                                        .padding(.horizontal, 7)
+                                        .padding(.vertical, 3)
+                                        .background(palette.accentSoft, in: Capsule())
+                                        .foregroundStyle(palette.accent)
+                                }
+                            }
                         }
                         .buttonStyle(.plain)
                     }
@@ -136,16 +205,66 @@ struct PhotoQuickActionsSettingsView: View {
                     .onDelete { deleteButtons(at: $0) }
 
                     if draft.buttons.count < PhotoQuickActionConfig.maxButtons {
+                        let needsProForAdd = !hasPro && draft.buttons.count >= PhotoQuickActionResolver.freeMaxButtons
                         Button {
+                            if needsProForAdd {
+                                paywallRequest = PaywallRequest(source: "photo_quick_action_limit")
+                                return
+                            }
                             let index = draft.buttons.count
                             editingButton = PhotoQuickActionButton(
                                 title: "",
                                 symbolName: PhotoQuickActionButton.defaultSymbols[index % PhotoQuickActionButton.defaultSymbols.count]
                             )
                         } label: {
-                            Label(bilingualString(korean: "사진 버튼 추가", english: "Add photo button"), systemImage: "plus.circle.fill")
+                            HStack {
+                                Label(
+                                    bilingualString(korean: "사진 버튼 추가", english: "Add photo button"),
+                                    systemImage: needsProForAdd ? "lock.fill" : "plus.circle.fill"
+                                )
+                                if needsProForAdd {
+                                    Spacer()
+                                    Text(appString(localized: "template.pro", defaultValue: "Pro"))
+                                        .font(.caption2.weight(.bold))
+                                        .padding(.horizontal, 7)
+                                        .padding(.vertical, 3)
+                                        .background(palette.accentSoft, in: Capsule())
+                                        .foregroundStyle(palette.accent)
+                                }
+                            }
                         }
                         .accessibilityIdentifier("photoQuick.addButton")
+                    }
+
+                    if !hasPro && purchases.canWatchRewardedAd(for: .photoQuickActions) {
+                        let passState = purchases.templatePassState(for: .photoQuickActions)
+                        Button {
+                            ads.requestRewardedAd(
+                                for: .photoQuickActions,
+                                entryPoint: "photo_quick_settings",
+                                screenToken: screenToken
+                            )
+                        } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: "play.rectangle.fill")
+                                    .foregroundStyle(palette.accent)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(passState.wasEverGranted
+                                        ? AdPassTimeFormatter.watchTemplateRenewCTA
+                                        : AdPassTimeFormatter.watchTemplateCTA)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(palette.accent)
+                                    Text(appString(
+                                        localized: "adPass.templateOnlyCaption",
+                                        defaultValue: "Unlocks this template only · No auto-billing"
+                                    ))
+                                    .font(.caption2)
+                                    .foregroundStyle(palette.textSecondary)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                        }
+                        .accessibilityIdentifier("photoQuick.settings.watchRewardedAd")
                     }
                 } header: {
                     HStack {
@@ -165,10 +284,15 @@ struct PhotoQuickActionsSettingsView: View {
                         }
                     }
                 } footer: {
-                    Text(bilingualString(
-                        korean: "버튼을 눌러 사진·이름·할 일·동작을 한 번에 편집하세요. '순서·삭제'로 순서를 바꾸거나 삭제할 수 있어요.",
-                        english: "Tap a button to edit its photo, name, todo and action together. Use Reorder to move or delete buttons."
-                    ))
+                    Text(hasPro
+                         ? bilingualString(
+                            korean: "버튼을 눌러 사진·이름·할 일·동작을 한 번에 편집하세요. '순서·삭제'로 순서를 바꾸거나 삭제할 수 있어요.",
+                            english: "Tap a button to edit its photo, name, todo and action together. Use Reorder to move or delete buttons."
+                         )
+                         : appString(
+                            localized: "photoQuick.freeFooter",
+                            defaultValue: "Free includes 1 Lock Screen photo button. Add up to 4 buttons, timer mode, daily goals, and reminders with Pro or a 24h Ad Pass."
+                         ))
                 }
 
                 Section {
@@ -213,10 +337,26 @@ struct PhotoQuickActionsSettingsView: View {
                 )
                 .environment(\.palette, palette)
             }
+            .sheet(item: $paywallRequest) { request in
+                PaywallView(source: request.source)
+                    .environment(\.palette, palette)
+            }
             .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
                 Button(appString(localized: "common.ok", defaultValue: "OK")) { message = nil }
             }
-            .onAppear(perform: load)
+            .onAppear {
+                ads.setPhotoQuickActionActive(true)
+                load()
+            }
+            .onDisappear {
+                ads.setPhotoQuickActionActive(false)
+                ads.screenDidDisappear(screenToken: screenToken)
+            }
+        }
+        .overlay {
+            if paywallRequest == nil {
+                RewardedAdOverlayView(screenToken: screenToken)
+            }
         }
         .interactiveDismissDisabled(draft != saved)
     }
@@ -228,7 +368,8 @@ struct PhotoQuickActionsSettingsView: View {
             pending: environment.appGroup.pendingCompletedTodos(),
             timer: timer,
             records: records,
-            now: Date()
+            now: Date(),
+            hasProFeatures: hasPro
         )
     }
 
@@ -291,9 +432,15 @@ struct PhotoQuickActionsSettingsView: View {
             draft.buttons[index].linkedSeriesId = nil
             draft.buttons[index].linkedTodoText = nil
         }
-        let trimmedTitle = draft.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        draft.title = trimmedTitle.isEmpty ? nil : trimmedTitle
-        if !usesAnchorDate { draft.anchorDate = nil }
+        if hasPro {
+            let trimmedTitle = draft.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            draft.title = trimmedTitle.isEmpty ? nil : trimmedTitle
+            if !usesAnchorDate { draft.anchorDate = nil }
+        } else {
+            // Preserve previously saved Pro header values untouched while on Free.
+            draft.title = saved.title
+            draft.anchorDate = saved.anchorDate
+        }
         quickStore.saveConfig(draft)
         let appGroup = environment.appGroup
         Task { await PhotoQuickReminderScheduler.reschedule(store: appGroup) }

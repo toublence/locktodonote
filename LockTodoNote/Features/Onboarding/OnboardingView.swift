@@ -315,6 +315,10 @@ struct OnboardingView: View {
                 source: "onboarding",
                 requestId: requestId
             )
+            analytics.firstLockScreenActivated(
+                templateId: LockScreenTemplate.default.rawValue,
+                source: "onboarding"
+            )
             activationSucceeded = true
         } catch let error as LiveActivityService.LiveActivityError {
             analytics.liveActivityStartFailed(

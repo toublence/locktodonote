@@ -24,10 +24,25 @@ enum DeviceQASupport {
         return (try? JSONSerialization.data(withJSONObject: entries)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
     }
 
-    static var proOverride: Bool? {
+    enum EntitlementOverride: String {
+        case free
+        case pro
+        case adPass = "adpass"
+        case starterTrial = "starter"
+    }
+
+    static var entitlementOverride: EntitlementOverride? {
         guard isEnabled, let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-qa-entitlement"),
               ProcessInfo.processInfo.arguments.indices.contains(index + 1) else { return nil }
-        return ProcessInfo.processInfo.arguments[index + 1] == "pro"
+        return EntitlementOverride(rawValue: ProcessInfo.processInfo.arguments[index + 1].lowercased())
+    }
+
+    static var proOverride: Bool? {
+        switch entitlementOverride {
+        case .pro: true
+        case .free: false
+        case .adPass, .starterTrial, nil: nil
+        }
     }
     private static let files = ["Data/cards.json", SmartLockScreenSchedule.profilesFileName, SmartLockScreenSchedule.fileName]
     private struct Archive: Codable { let preferences: Data; let files: [String: Data] }
@@ -129,11 +144,11 @@ struct DeviceQADiagnosticsView: View {
     @EnvironmentObject private var environment: AppEnvironment
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-        Text("QA \(purchases.isPro ? "PRO" : "FREE") · \(dashboard.snapshot?.lockScreenLayout ?? "pending") · "
+        Text("QA \(purchases.hasPaidEntitlement ? "PRO" : (purchases.hasAdPass ? "ADPASS" : (purchases.hasStarterTrial ? "STARTER" : "FREE"))) · \(dashboard.snapshot?.lockScreenLayout ?? "pending") · "
              + (dashboard.snapshot?.todoItems.map(\.text).joined(separator: " | ") ?? ""))
             .font(.system(size: 10)).padding(4).background(.regularMaterial)
             .accessibilityIdentifier("qa.dashboard")
-        Text("QA Ads: eligible=\(ads.isEligible) ready=\(ads.isReady) event=\(ads.qaLastEvent)")
+        Text("QA Ads: eligible=\(ads.isEligible) ready=\(ads.isReady) rewarded=\(ads.rewardedState.rawValue) sdk=\(ads.sdkInitializationSummary) event=\(ads.qaLastEvent) rEvent=\(ads.qaLastRewardedEvent) units=\(AdPolicy.isTest ? "test" : "production") verified=\(AdPolicy.qaTestDeviceVerified) pSkip=\(ads.qaPreloadSkip) rUnit=\(AdPolicy.rewardedUnitID ?? "none")")
             .font(.system(size: 9)).accessibilityIdentifier("qa.ads")
         Text("QA Activity: \(activity.state.analyticsName)")
             .font(.system(size: 9)).accessibilityIdentifier("qa.activity")
@@ -155,6 +170,9 @@ struct DeviceQADiagnosticsView: View {
         Button("QA Stop Activity") {
             Task { await dashboard.stopLiveActivity() }
         }.accessibilityIdentifier("qa.activity.stop")
+        Button("QA Ad Inspector") {
+            Task { _ = await ads.presentAdInspector() }
+        }.accessibilityIdentifier("qa.ads.inspector")
         if ProcessInfo.processInfo.arguments.contains("-qa-now") {
             Button("QA Advance Day") {
                 DeviceQASupport.dayOffset += 1

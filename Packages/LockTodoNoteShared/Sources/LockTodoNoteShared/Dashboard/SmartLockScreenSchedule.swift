@@ -119,8 +119,11 @@ public struct SmartLockScreenSchedule: Codable, Sendable {
     public static func resolve(cards: [Card], settings: LockScreenSettings, store: AppGroupStore,
                                at date: Date, isPro: Bool, calendar: Calendar = .current)
     -> (cards: [Card], settings: LockScreenSettings, ruleID: UUID?) {
-        let expiry = Entitlement(cachedJSON: store.defaults?.string(forKey: FlutterPreferenceKeys.purchaseState)).expirationDate
-        let allowed = isPro && (expiry.map { $0 > date } ?? true)
+        let shared = SharedEntitlementResolver.resolve(from: store, now: date)
+        let hasStoredEntitlementRecord = store.defaults?.string(forKey: FlutterPreferenceKeys.purchaseState) != nil
+            || store.defaults?.string(forKey: SharedEntitlementResolver.starterTrialExpiresKey) != nil
+            || (store.defaults?.double(forKey: RewardedAdPassStore.Keys.expiresAt) ?? 0) > 0
+        let allowed = isPro && (shared.hasProFeatures || !hasStoredEntitlementRecord)
         guard let schedule = try? load(store: store), let profiles = try? profiles(store: store),
               let rule = schedule.activeRule(at: date, isPro: allowed, profiles: profiles, calendar: calendar),
               let profile = profiles.first(where: { $0.id == rule.profileID }) else { return (cards, settings, nil) }

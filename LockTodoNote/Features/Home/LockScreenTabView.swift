@@ -12,6 +12,7 @@ struct LockScreenTabView: View {
     @EnvironmentObject private var dashboard: DashboardCoordinator
     @EnvironmentObject private var analytics: AnalyticsService
     @EnvironmentObject private var purchases: PurchaseService
+    @EnvironmentObject private var ads: AdService
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.palette) private var palette
     @Environment(\.openURL) private var openURL
@@ -35,6 +36,8 @@ struct LockScreenTabView: View {
     @State private var hasManualCaptureRecurrence = false
     @State private var captureConfirmation: String?
     @State private var infoTemplate: LockScreenTemplate?
+    @State private var pendingInfoPaywallDraft: ProPreviewDraft?
+    @State private var screenToken = UUID()
     @State private var showsCompletedTodos = false
     @State private var isTipDismissed = false
     @FocusState private var isCaptureFocused: Bool
@@ -115,19 +118,37 @@ struct LockScreenTabView: View {
             PhotoQuickActionsSettingsView()
                 .environment(\.palette, palette)
         }
-        .sheet(item: $infoTemplate) { template in
-            ProTemplateInfoSheet(template: template) { draft in
-                infoTemplate = nil
+        .sheet(item: $infoTemplate, onDismiss: {
+            if let draft = pendingInfoPaywallDraft {
+                pendingInfoPaywallDraft = nil
                 environment.requestPaywall(
                     source: "lock_screen_template",
                     preview: draft
                 )
             }
+        }) { template in
+            ProTemplateInfoSheet(template: template) { draft in
+                pendingInfoPaywallDraft = draft
+                infoTemplate = nil
+            }
             .environment(\.palette, palette)
         }
         .onChange(of: photoItem) { item in
             guard let item else { return }
+            ads.setPhotoPickerActive(true)
             Task { await loadPhoto(item) }
+        }
+        .onChange(of: isCaptureFocused) { focused in
+            ads.setCaptureOrEditorActive(focused || editingTodo != nil || editingCard != nil || isEditingDday)
+        }
+        .onChange(of: editingTodo != nil) { _ in
+            ads.setCaptureOrEditorActive(isCaptureFocused || editingTodo != nil || editingCard != nil || isEditingDday)
+        }
+        .onChange(of: editingCard != nil) { _ in
+            ads.setCaptureOrEditorActive(isCaptureFocused || editingTodo != nil || editingCard != nil || isEditingDday)
+        }
+        .onDisappear {
+            ads.screenDidDisappear(screenToken: screenToken)
         }
         .onAppear {
             guard !hasInitializedCaptureMode else { return }
@@ -222,26 +243,47 @@ struct LockScreenTabView: View {
     }
 
     private var proSuggestion: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(bilingualString(korean: "원하는 잠금화면을 만들어보세요", english: "Make this Lock Screen yours"))
-                    .font(.subheadline.weight(.semibold))
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(bilingualString(korean: "원하는 잠금화면을 만들어보세요", english: "Make this Lock Screen yours"))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(palette.textPrimary)
+                    Text(appString(
+                        localized: "home.proSuggestion.detail",
+                        defaultValue: "Unlock all Lock Screen templates, up to 4 photo buttons, smart switching, or try Pro for 24h by watching an ad."
+                    ))
+                    .font(.caption)
+                    .foregroundStyle(palette.textSecondary)
+                }
+                Spacer(minLength: 4)
+                Button {
+                    environment.dismissProSuggestion()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(palette.textSecondary)
+                        .padding(6)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(appString(localized: "common.close", defaultValue: "Close"))
+            }
+
+            HStack(spacing: 8) {
                 Button(bilingualString(korean: "Pro 기능 보기", english: "Explore Pro")) {
                     environment.showProSuggestion = false
                     environment.requestPaywall(source: "first_lock_screen_success")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
             }
-            Spacer()
-            Button {
-                environment.dismissProSuggestion()
-            } label: {
-                Image(systemName: "xmark").padding(8)
-            }
-            .accessibilityLabel(appString(localized: "common.close", defaultValue: "Close"))
         }
         .padding(16)
-        .background(palette.surface, in: RoundedRectangle(cornerRadius: 14))
+        .background(palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(palette.border, lineWidth: 1)
+        )
     }
 
     private var templateSection: some View {
@@ -258,6 +300,7 @@ struct LockScreenTabView: View {
             Divider()
 
             templateControl
+            templateStatusLine
 
             DashboardPreviewCard(snapshot: dashboard.currentSnapshot())
                 .onAppear {
@@ -303,6 +346,29 @@ struct LockScreenTabView: View {
         }
     }
 
+    private var templateStatusLine: some View {
+        TimelineView(.periodic(from: .now, by: AdPassTimeFormatter.tickInterval)) { context in
+            let currentStatus = TemplateAccessStatus.resolve(
+                for: template,
+                purchases: purchases,
+                at: context.date
+            )
+            HStack(spacing: 6) {
+                Text(template.displayName)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(palette.textSecondary)
+                Text("·")
+                    .font(.caption2)
+                    .foregroundStyle(palette.textTertiary)
+                Text(currentStatus.badgeText)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(currentStatus.isAccentHighlighted ? palette.accent : palette.textSecondary)
+                Spacer(minLength: 0)
+            }
+            .accessibilityIdentifier("template.currentStatus")
+        }
+    }
+
     @ViewBuilder
     private func compactTemplateButton(_ option: LockScreenTemplate) -> some View {
         let isSelected = template.matchesUserFacingTemplate(option)
@@ -318,6 +384,7 @@ struct LockScreenTabView: View {
             }
             .buttonStyle(.plain)
             .simultaneousGesture(TapGesture().onEnded {
+                ads.setPhotoPickerActive(true)
                 photoSelectionTemplate = option.resolvedTemplate(
                     for: captureMode == .memo ? .memo : .todo
                 )
@@ -756,6 +823,7 @@ struct LockScreenTabView: View {
         defer {
             photoItem = nil
             photoSelectionTemplate = nil
+            ads.setPhotoPickerActive(false)
         }
         guard let data = try? await item.loadTransferable(type: Data.self) else {
             errorMessage = appString(localized: "image.loadFailed",

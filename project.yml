@@ -31,8 +31,8 @@ knownRegions:
 settings:
   base:
     DEVELOPMENT_TEAM: 2CZQR7Q423
-    MARKETING_VERSION: "1.1.8"
-    CURRENT_PROJECT_VERSION: "18"
+    MARKETING_VERSION: "1.2.4"
+    CURRENT_PROJECT_VERSION: "20"
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
     # Crashlytics' dSYM upload script reads the build's dSYM and Info.plist,

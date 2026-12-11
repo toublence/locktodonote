@@ -92,6 +92,10 @@ public enum PhotoQuickActionResolver {
         return age >= -1 && age <= undoWindow ? latest : nil
     }
 
+    /// Free users may actively use 1 instant-tap photo quick action button on the
+    /// Lock Screen while preserving all stored buttons and Pro settings on disk.
+    public static let freeMaxButtons = 1
+
     /// Builds the activity payload slice from durable state.
     public static func activityState(
         config: PhotoQuickActionConfig,
@@ -100,24 +104,28 @@ public enum PhotoQuickActionResolver {
         timer: PhotoQuickTimerState?,
         records: [PhotoQuickRecord],
         now: Date,
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        hasProFeatures: Bool = true
     ) -> PhotoQuickActionsActivityState {
         let todayKey = FlutterDate.dateKey(now, calendar: calendar)
         let todayRecords = records.filter { $0.dateKey == todayKey }
+        let visibleConfigButtons = hasProFeatures ? config.buttons : Array(config.buttons.prefix(freeMaxButtons))
 
         // Today's state comes from the records alone: one row per tap or session.
-        let buttons = config.buttons.map { button -> PhotoQuickButtonActivityState in
+        let buttons = visibleConfigButtons.map { button -> PhotoQuickButtonActivityState in
             let mine = todayRecords.filter { $0.buttonId == button.id }
             let last = mine.max { $0.endedAt < $1.endedAt }
-            switch button.mode {
+            let effectiveMode: PhotoQuickActionMode = hasProFeatures ? button.mode : .instantComplete
+            let effectiveGoal: Int? = hasProFeatures ? button.dailyGoal : nil
+            switch effectiveMode {
             case .instantComplete:
                 let taps = mine.filter { $0.kind == .check }
                 return PhotoQuickButtonActivityState(
                     id: button.id, title: button.title, photoFileName: button.photoFileName,
-                    symbolName: button.symbolName, mode: button.mode.rawValue,
+                    symbolName: button.symbolName, mode: PhotoQuickActionMode.instantComplete.rawValue,
                     isDone: !taps.isEmpty, doneAt: last?.endedAt.timeIntervalSince1970,
                     todayCount: taps.isEmpty ? nil : taps.count,
-                    dailyGoal: button.dailyGoal
+                    dailyGoal: effectiveGoal
                 )
             case .timerRecord:
                 let sessions = mine.filter { $0.kind == .timer }
@@ -129,7 +137,7 @@ public enum PhotoQuickActionResolver {
                     doneAt: last?.endedAt.timeIntervalSince1970,
                     todaySeconds: sessions.isEmpty ? nil : seconds,
                     todayCount: sessions.isEmpty ? nil : sessions.count,
-                    dailyGoal: button.dailyGoal
+                    dailyGoal: effectiveGoal
                 )
             }
         }
@@ -155,8 +163,8 @@ public enum PhotoQuickActionResolver {
             timer: timerState,
             doneCount: todayRecords.count,
             dateKey: todayKey,
-            title: config.title,
-            anchorDate: config.anchorDate?.timeIntervalSince1970,
+            title: hasProFeatures ? config.title : nil,
+            anchorDate: hasProFeatures ? config.anchorDate?.timeIntervalSince1970 : nil,
             undoRecordId: recentUndo(todayRecords, now: now)?.id,
             undoTitle: recentUndo(todayRecords, now: now)?.title
         )
@@ -323,9 +331,14 @@ public struct PhotoQuickActionStore: Sendable {
         }
     }
 
-    public func activityState(now: Date = Date(), calendar: Calendar = .current) -> PhotoQuickActionsActivityState {
+    public func activityState(
+        now: Date = Date(),
+        calendar: Calendar = .current,
+        hasProFeatures: Bool? = nil
+    ) -> PhotoQuickActionsActivityState {
         let cards: [Card]
         if case .cards(let loaded) = readCards() { cards = loaded } else { cards = [] }
+        let pro = hasProFeatures ?? SharedEntitlementResolver.resolve(from: store, now: now).canUsePhotoQuickActionsPro
         return PhotoQuickActionResolver.activityState(
             config: loadConfig(),
             cards: cards,
@@ -333,7 +346,8 @@ public struct PhotoQuickActionStore: Sendable {
             timer: loadTimer(),
             records: loadRecords(),
             now: now,
-            calendar: calendar
+            calendar: calendar,
+            hasProFeatures: pro
         )
     }
 }
@@ -378,9 +392,15 @@ public struct PhotoQuickActionEngine: Sendable {
 
     private var appGroup: AppGroupStore { quickStore.store }
 
-    /// What a tap on the photo does, by the button's mode.
-    public func tap(buttonId: String, now: Date = Date()) -> Outcome {
-        guard let button = quickStore.loadConfig().button(id: buttonId) else { return .buttonNotFound }
+    /// What a tap on the photo does, by the button's mode and current entitlement.
+    public func tap(buttonId: String, now: Date = Date(), hasProFeatures: Bool? = nil) -> Outcome {
+        let config = quickStore.loadConfig()
+        guard let button = config.button(id: buttonId) else { return .buttonNotFound }
+        let pro = hasProFeatures ?? SharedEntitlementResolver.resolve(from: appGroup, now: now).canUsePhotoQuickActionsPro
+        if !pro {
+            guard config.buttons.first?.id == buttonId else { return .noChange }
+            return complete(buttonId: buttonId, now: now)
+        }
         switch button.mode {
         case .instantComplete: return complete(buttonId: buttonId, now: now)
         case .timerRecord: return startTimer(buttonId: buttonId, now: now)

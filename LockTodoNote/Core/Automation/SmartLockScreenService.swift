@@ -36,21 +36,18 @@ final class SmartLockScreenService {
         }
     }
 
-    private static func entitlement(_ store: AppGroupStore) -> Entitlement {
-        var access = Entitlement(cachedJSON: store.defaults?.string(forKey: FlutterPreferenceKeys.purchaseState))
-        // The starter trial opens automation too, also in the background.
-        access.starterTrialActive = PurchaseService.isStarterTrialActive(defaults: store.defaults)
-        return access
+    private static func entitlement(_ store: AppGroupStore, now: Date = Date()) -> Entitlement {
+        SharedEntitlementResolver.resolve(from: store, now: now)
     }
 
     /// Midnight refresh also applies to free users without Smart Lock Screen rules.
     private static func nextRefresh(store: AppGroupStore, now: Date = Date()) -> Date {
         var next = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now))
             ?? now.addingTimeInterval(24 * 60 * 60)
-        let access = entitlement(store)
-        if (access.isPro || access.starterTrialActive), let schedule = try? SmartLockScreenSchedule.load(store: store), schedule.isEnabled,
+        let access = entitlement(store, now: now)
+        if access.hasProFeatures, let schedule = try? SmartLockScreenSchedule.load(store: store), schedule.isEnabled,
            let boundary = schedule.transitionDates(after: now, days: 8).first { next = min(next, boundary) }
-        if let expiry = access.expirationDate, expiry > now { next = min(next, expiry) }
+        if let expiry = access.nextExpirationDate(after: now) { next = min(next, expiry) }
         return next
     }
 
@@ -67,11 +64,16 @@ final class SmartLockScreenService {
         defer { scheduleBackground(store: store) }
         let cards = CardStore(repository: CardRepository(store: store))
         guard cards.load() != nil else { return }
-        let pro = entitlement(store).isPro || entitlement(store).starterTrialActive
-        let defaults = store.defaults
         let now = Date()
+        let access = entitlement(store, now: now)
+        let pro = access.hasProFeatures
+        let defaults = store.defaults
+        var effectiveSettings = defaults.map(LockScreenSettings.load(from:)) ?? LockScreenSettings()
+        if let feature = effectiveSettings.template.proFeature, !access.canUse(feature) {
+            effectiveSettings.template = .default
+        }
         let resolved = SmartLockScreenSchedule.resolve(
-            cards: cards.cards, settings: defaults.map(LockScreenSettings.load(from:)) ?? LockScreenSettings(),
+            cards: cards.cards, settings: effectiveSettings,
             store: store, at: now, isPro: pro
         )
         let followsToday = defaults?.object(forKey: FlutterPreferenceKeys.followToday) as? Bool ?? true

@@ -11,6 +11,8 @@ struct PhotoQuickButtonEditor: View {
 
     @EnvironmentObject private var environment: AppEnvironment
     @EnvironmentObject private var cardStore: CardStore
+    @EnvironmentObject private var purchases: PurchaseService
+    @EnvironmentObject private var ads: AdService
     @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
 
@@ -18,8 +20,11 @@ struct PhotoQuickButtonEditor: View {
     @State private var photoItem: PhotosPickerItem?
     @State private var cropSource: CropSource?
     @State private var errorMessage: String?
+    @State private var paywallRequest: PaywallRequest?
     /// nil until the person taps More/Less; then their choice wins.
     @State private var showsAllIcons: Bool?
+
+    private var hasPro: Bool { purchases.canUsePhotoQuickActionsPro }
 
     private struct CropSource: Identifiable {
         let id = UUID()
@@ -64,15 +69,22 @@ struct PhotoQuickButtonEditor: View {
             }
             .onChange(of: photoItem) { item in
                 guard let item else { return }
+                ads.setPhotoPickerActive(true)
                 Task { await loadPhoto(item) }
             }
             .fullScreenCover(item: $cropSource) { source in
                 PhotoCircleCropView(image: source.image) { cropRect in
                     savePhoto(source.image, cropRect: cropRect)
                     cropSource = nil
+                    ads.setPhotoPickerActive(false)
                 } onCancel: {
                     cropSource = nil
+                    ads.setPhotoPickerActive(false)
                 }
+            }
+            .sheet(item: $paywallRequest) { request in
+                PaywallView(source: request.source)
+                    .environment(\.palette, palette)
             }
             .alert(errorMessage ?? "", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
                 Button(appString(localized: "common.ok", defaultValue: "OK")) { errorMessage = nil }
@@ -181,6 +193,9 @@ struct PhotoQuickButtonEditor: View {
                             systemImage: "photo.on.rectangle"
                         )
                     }
+                    .simultaneousGesture(TapGesture().onEnded {
+                        ads.setPhotoPickerActive(true)
+                    })
                     .buttonStyle(.borderedProminent)
                     if button.photoFileName != nil {
                         Button(role: .destructive) {
@@ -224,15 +239,26 @@ struct PhotoQuickButtonEditor: View {
 
     private var actionSection: some View {
         Section {
-            Picker(bilingualString(korean: "사진을 누르면", english: "When tapped"), selection: $button.mode) {
+            Picker(bilingualString(korean: "사진을 누르면", english: "When tapped"), selection: Binding(
+                get: { hasPro ? button.mode : .instantComplete },
+                set: { newMode in
+                    if newMode == .timerRecord && !hasPro {
+                        paywallRequest = PaywallRequest(source: "photo_quick_action_timer")
+                        return
+                    }
+                    button.mode = newMode
+                }
+            )) {
                 Text(PhotoQuickActionsCopy.instantModeName).tag(PhotoQuickActionMode.instantComplete)
-                Text(PhotoQuickActionsCopy.timerModeName).tag(PhotoQuickActionMode.timerRecord)
+                Text(hasPro
+                     ? PhotoQuickActionsCopy.timerModeName
+                     : "\(PhotoQuickActionsCopy.timerModeName) · Pro").tag(PhotoQuickActionMode.timerRecord)
             }
             .pickerStyle(.segmented)
         } header: {
             Text(bilingualString(korean: "사진을 누르면", english: "When tapped"))
         } footer: {
-            Text(button.mode == .timerRecord
+            Text(button.mode == .timerRecord && hasPro
                 ? bilingualString(
                     korean: "누르면 시간을 재기 시작해요. 잠금화면에서 '종료'를 누르면 걸린 시간이 기록돼요. 타이머는 한 번에 하나만 돌아가요.\n예: 독서, 낮잠, 운동",
                     english: "A tap starts timing. Tap Stop on the Lock Screen and the time is logged. One timer runs at a time.\ne.g. reading, nap, workout")
@@ -252,11 +278,24 @@ struct PhotoQuickButtonEditor: View {
 
     private var goalSection: some View {
         Section {
-            Toggle(bilingualString(korean: "하루 목표 정하기", english: "Set a daily goal"), isOn: Binding(
-                get: { button.dailyGoal != nil },
-                set: { button.dailyGoal = $0 ? (button.mode == .timerRecord ? 30 : 3) : nil }
-            ))
-            if let goal = button.dailyGoal {
+            Toggle(isOn: Binding(
+                get: { hasPro && button.dailyGoal != nil },
+                set: { on in
+                    if on && !hasPro {
+                        paywallRequest = PaywallRequest(source: "photo_quick_action_goal")
+                        return
+                    }
+                    button.dailyGoal = on ? (button.mode == .timerRecord ? 30 : 3) : nil
+                }
+            )) {
+                HStack(spacing: 6) {
+                    Text(bilingualString(korean: "하루 목표 정하기", english: "Set a daily goal"))
+                    if !hasPro {
+                        proPill
+                    }
+                }
+            }
+            if hasPro, let goal = button.dailyGoal {
                 Stepper(
                     bilingualString(korean: "하루 \(goal)\(goalUnit)", english: "\(goal) \(goalUnit) a day"),
                     value: Binding(get: { goal }, set: { button.dailyGoal = $0 }),
@@ -267,7 +306,7 @@ struct PhotoQuickButtonEditor: View {
         } header: {
             Text(bilingualString(korean: "하루 목표 (선택)", english: "Daily goal (optional)"))
         } footer: {
-            Text(button.dailyGoal == nil
+            Text(button.dailyGoal == nil || !hasPro
                 ? bilingualString(korean: "목표가 없으면 사진에 오늘 누른 횟수만 보여요.",
                                   english: "Without a goal, the photo shows how many times today.")
                 : bilingualString(korean: "사진에 '오늘/목표'(예: 3/8)가 보이고, 다 채우면 초록색으로 바뀌어요.",
@@ -275,7 +314,7 @@ struct PhotoQuickButtonEditor: View {
         }
         .onChange(of: button.mode) { mode in
             // Taps and minutes are different units; start over with a sensible value.
-            if button.dailyGoal != nil { button.dailyGoal = mode == .timerRecord ? 30 : 3 }
+            if hasPro, button.dailyGoal != nil { button.dailyGoal = mode == .timerRecord ? 30 : 3 }
         }
     }
 
@@ -285,17 +324,28 @@ struct PhotoQuickButtonEditor: View {
 
     private var reminderSection: some View {
         Section {
-            Toggle(bilingualString(korean: "시간 지나면 알림", english: "Remind me after a while"), isOn: Binding(
-                get: { button.remindAfterMinutes != nil },
+            Toggle(isOn: Binding(
+                get: { hasPro && button.remindAfterMinutes != nil },
                 set: { on in
+                    if on && !hasPro {
+                        paywallRequest = PaywallRequest(source: "photo_quick_action_reminder")
+                        return
+                    }
                     button.remindAfterMinutes = on ? 180 : nil
                     if on {
                         let notifications = environment.notifications
                         Task { await notifications.requestAuthorization() }
                     }
                 }
-            ))
-            if let minutes = button.remindAfterMinutes {
+            )) {
+                HStack(spacing: 6) {
+                    Text(bilingualString(korean: "시간 지나면 알림", english: "Remind me after a while"))
+                    if !hasPro {
+                        proPill
+                    }
+                }
+            }
+            if hasPro, let minutes = button.remindAfterMinutes {
                 Picker(bilingualString(korean: "마지막 기록 후", english: "After the last one"), selection: Binding(
                     get: { minutes }, set: { button.remindAfterMinutes = $0 }
                 )) {
@@ -310,6 +360,15 @@ struct PhotoQuickButtonEditor: View {
         } footer: {
             Text(reminderFooter)
         }
+    }
+
+    private var proPill: some View {
+        Text(appString(localized: "template.pro", defaultValue: "Pro"))
+            .font(.caption2.weight(.bold))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(palette.accentSoft, in: Capsule())
+            .foregroundStyle(palette.accent)
     }
 
     private var reminderFooter: String {
@@ -332,6 +391,7 @@ struct PhotoQuickButtonEditor: View {
         defer { photoItem = nil }
         guard let data = try? await item.loadTransferable(type: Data.self),
               let image = UIImage(data: data) else {
+            ads.setPhotoPickerActive(false)
             errorMessage = appString(localized: "image.loadFailed", defaultValue: "That photo could not be loaded.")
             return
         }

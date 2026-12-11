@@ -66,9 +66,11 @@ struct PhotoQuickActionsPromoView: View {
 
             if freeDayUsed {
                 Label(
-                    bilingualString(korean: "무료 체험이 끝났어요. Pro로 계속 사용하세요.",
-                                    english: "Your free trial has ended. Keep using it with Pro."),
-                    systemImage: "clock.badge.exclamationmark"
+                    appString(
+                        localized: "photoQuick.promoProNote",
+                        defaultValue: "Unlock instant buttons, timers, goals, and reminders with Pro or a 24-hour ad pass."
+                    ),
+                    systemImage: "sparkles"
                 )
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(palette.textPrimary)

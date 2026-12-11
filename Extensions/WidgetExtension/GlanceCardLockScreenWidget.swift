@@ -80,14 +80,17 @@ struct GlanceCardTimelineProvider: TimelineProvider {
     let schedule = (try? SmartLockScreenSchedule.load(store: store)) ?? SmartLockScreenSchedule()
     var dates = Set(schedule.transitionDates(after: now))
     dates.insert(startOfTomorrow)
-    if let expiry = Entitlement(cachedJSON: store.defaults?.string(forKey: FlutterPreferenceKeys.purchaseState)).expirationDate,
-       expiry > now { dates.insert(expiry) }
+    let entitlement = SharedEntitlementResolver.resolve(from: store, now: now)
+    let nextExpiry = entitlement.nextExpirationDate(after: now)
+    if let nextExpiry { dates.insert(nextExpiry) }
     let entries = [GlanceCardWidgetEntry(date: now, dashboard: dashboard)]
       + dates.sorted().prefix(63).map { GlanceCardWidgetEntry(date: $0, dashboard: loadDashboard(for: $0)) }
+    let defaultReload = startOfTomorrow.addingTimeInterval(15 * 60)
+    let reloadDate = nextExpiry.map { min(defaultReload, $0.addingTimeInterval(60)) } ?? defaultReload
     completion(
       Timeline(
         entries: entries,
-        policy: .after(startOfTomorrow.addingTimeInterval(15 * 60))
+        policy: .after(reloadDate)
       )
     )
   }

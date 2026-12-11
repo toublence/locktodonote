@@ -18,6 +18,7 @@ struct SettingsTabView: View {
     @Environment(\.palette) private var palette
 
     @State private var restoreMessage: String?
+    @State private var screenToken = UUID()
     @AppStorage(SmartRepeatPreferences.enabledKey) private var smartRepeatEnabled = true
     @AppStorage(SmartRepeatPreferences.ruleKey) private var smartRepeatData = Data()
 
@@ -35,6 +36,7 @@ struct SettingsTabView: View {
             .modifier(CompactSettingsFormModifier())
             .toolbar(.hidden, for: .navigationBar)
             .task { await notifications.refreshAuthorizationStatus() }
+            .onDisappear { ads.screenDidDisappear(screenToken: screenToken) }
             .alert(
                 restoreMessage ?? "",
                 isPresented: Binding(
@@ -189,7 +191,7 @@ struct SettingsTabView: View {
     @ViewBuilder
     private var proSection: some View {
         Section {
-            if purchases.hasPurchasedPro {
+            if purchases.hasPaidEntitlement {
                 LabeledContent {
                     Text(planName)
                         .foregroundStyle(palette.textSecondary)
@@ -199,11 +201,34 @@ struct SettingsTabView: View {
                         systemImage: "checkmark.seal.fill"
                     )
                 }
+                if AdPolicy.isEnabled {
+                    Label(
+                        appString(localized: "settings.allAdsRemoved", defaultValue: "All ads removed"),
+                        systemImage: "checkmark.shield.fill"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(palette.accent)
+                }
                 if let expiry = purchases.entitlement.expirationDate {
+                    let isCancelled = purchases.subscriptionWillAutoRenew == false
                     LabeledContent(
-                        appString(localized: "settings.renewsOn", defaultValue: "Renews"),
+                        isCancelled
+                            ? appString(localized: "settings.endsOn", defaultValue: "Ends")
+                            : appString(localized: "settings.renewsOn", defaultValue: "Renews"),
                         value: appDateString(expiry)
                     )
+                }
+                if purchases.entitlement.kind == .monthly || purchases.entitlement.kind == .yearly {
+                    Button {
+                        if let url = URL(string: "https://apps.apple.com/account/subscriptions") {
+                            openURL(url)
+                        }
+                    } label: {
+                        Label(
+                            appString(localized: "settings.manageSubscription", defaultValue: "Manage subscription"),
+                            systemImage: "creditcard"
+                        )
+                    }
                 }
                 if environment.pendingProPreview != nil {
                     Button(appString(localized: "purchase.retryApply", defaultValue: "Apply purchased preview again")) {
@@ -216,31 +241,46 @@ struct SettingsTabView: View {
                     }
                 }
             } else {
-                Button {
-                    environment.requestPaywall(source: "settings_pro_card")
-                } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "sparkles")
-                            .foregroundStyle(palette.accent)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(appString(localized: "settings.getPro", defaultValue: "Get LockTodoNote Pro"))
-                                .foregroundStyle(palette.textPrimary)
-                            Text(
-                                appString(localized: "settings.getProDetail",
-                                    defaultValue: "Photo and D-Day templates, unlimited Shortcuts."
+                if purchases.hasAdPass {
+                    TimelineView(.periodic(from: .now, by: 60)) { context in
+                        let remaining = purchases.adPassTimeRemaining(at: context.date) ?? 0
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Label(
+                                    appString(localized: "adPass.activeTitle", defaultValue: "Ad Pass active"),
+                                    systemImage: "play.rectangle.fill"
                                 )
-                            )
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(palette.accent)
+                                Spacer()
+                                Text(AdPassTimeFormatter.remainingHoursMinutes(remaining))
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(palette.accent)
+                            }
+                            if let expiresAt = purchases.adPassExpirationDate {
+                                Text(String(
+                                    format: appString(localized: "adPass.expiresAt", defaultValue: "Expires at %@"),
+                                    expiresAt.formatted(date: .abbreviated, time: .shortened)
+                                ))
+                                .font(.caption)
+                                .foregroundStyle(palette.textSecondary)
+                            }
+                            Text(appString(
+                                localized: "adPass.renewHint",
+                                defaultValue: "Watch another ad after expiry to renew for 24 hours. Paid Pro removes all ads completely."
+                            ))
                             .font(.caption)
                             .foregroundStyle(palette.textSecondary)
                         }
-                        Spacer(minLength: 0)
+                        .padding(.vertical, 4)
                     }
-                }
-                if purchases.entitlement.starterTrialActive {
-                    Label(bilingualString(korean: "Pro 무료 체험 중 (설치 후 7일)", english: "Pro free trial (first 7 days)"),
-                          systemImage: "gift")
-                        .font(.caption)
-                        .foregroundStyle(palette.accent)
+                } else if purchases.hasStarterTrial {
+                    Label(
+                        appString(localized: "settings.legacyStarterTrial", defaultValue: "Pro free trial active"),
+                        systemImage: "gift"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(palette.accent)
                 } else if purchases.entitlement.temporaryTrialActive {
                     Label(
                         appString(localized: "settings.trialActive",
@@ -250,6 +290,71 @@ struct SettingsTabView: View {
                     )
                     .font(.caption)
                     .foregroundStyle(palette.accent)
+                } else if purchases.entitlement.hasAnyTemplateAdPass {
+                    TimelineView(.periodic(from: .now, by: AdPassTimeFormatter.tickInterval)) { context in
+                        let activePasses = purchases.activeTemplatePasses(at: context.date)
+                        if !activePasses.isEmpty {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Label(
+                                    appString(localized: "adPass.templateSettingsHeader", defaultValue: "Active template passes"),
+                                    systemImage: "play.rectangle.fill"
+                                )
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(palette.accent)
+                                ForEach(activePasses, id: \.template) { pass in
+                                    HStack {
+                                        Text(pass.template.displayName)
+                                            .font(.caption.weight(.medium))
+                                            .foregroundStyle(palette.textPrimary)
+                                        Spacer()
+                                        Text(AdPassTimeFormatter.remaining(pass.remainingSeconds))
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundStyle(palette.accent)
+                                    }
+                                }
+                                Text(appString(
+                                    localized: "adPass.templateSettingsHint",
+                                    defaultValue: "Each template pass unlocks that template only. Paid Pro unlocks all features and removes all ads."
+                                ))
+                                .font(.caption2)
+                                .foregroundStyle(palette.textSecondary)
+                            }
+                            .padding(.vertical, 4)
+                        }
+                    }
+                }
+
+                Button {
+                    let hasAnyPass = purchases.hasAdPass || purchases.entitlement.hasAnyTemplateAdPass
+                    environment.requestPaywall(source: hasAnyPass ? "settings_ad_pass_upgrade" : "settings_pro_card")
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "sparkles")
+                            .foregroundStyle(palette.accent)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text((purchases.hasAdPass || purchases.entitlement.hasAnyTemplateAdPass)
+                                ? appString(localized: "settings.upgradePaidPro", defaultValue: "Upgrade to Paid Pro (Ad-free)")
+                                : appString(localized: "settings.getPro", defaultValue: "Get LockTodoNote Pro"))
+                                .foregroundStyle(palette.textPrimary)
+                            Text(
+                                appString(localized: "settings.getProDetailAdFree",
+                                    defaultValue: "All Pro features with all ads completely removed."
+                                )
+                            )
+                            .font(.caption)
+                            .foregroundStyle(palette.textSecondary)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                }
+
+                if !purchases.hasAdFreeAccess && !purchases.hasAdPass {
+                    Text(appString(
+                        localized: "adPass.settingsPerTemplateNote",
+                        defaultValue: "You can also unlock individual Lock Screen templates by watching an ad in the template picker."
+                    ))
+                    .font(.caption)
+                    .foregroundStyle(palette.textSecondary)
                 }
             }
 
@@ -283,12 +388,20 @@ struct SettingsTabView: View {
     }
 
     private var planName: String {
+        let base: String
         switch purchases.entitlement.kind {
-        case .monthly: appString(localized: "product.monthly", defaultValue: "Monthly")
-        case .yearly: appString(localized: "product.yearly", defaultValue: "Yearly")
-        case .lifetime: appString(localized: "product.lifetime", defaultValue: "Lifetime")
-        case nil: ""
+        case .monthly: base = appString(localized: "product.monthly", defaultValue: "Monthly")
+        case .yearly: base = appString(localized: "product.yearly", defaultValue: "Yearly")
+        case .lifetime: base = appString(localized: "product.lifetime", defaultValue: "Lifetime")
+        case nil: base = ""
         }
+        if purchases.isStoreKitFreeTrial, !base.isEmpty {
+            return String(
+                format: appString(localized: "settings.planFreeTrial", defaultValue: "%@ (Free trial)"),
+                base
+            )
+        }
+        return base
     }
 
     private var textStyleSection: some View {
@@ -446,6 +559,14 @@ struct SettingsTabView: View {
                 appString(localized: "settings.version", defaultValue: "Version"),
                 value: AppInfo.versionDisplay
             )
+            #if DEBUG
+            if DeviceQASupport.isEnabled {
+                Button("AdMob Ad Inspector (QA)") {
+                    Task { await ads.presentAdInspector() }
+                }
+                .accessibilityIdentifier("settings.qaAdInspector")
+            }
+            #endif
         }
     }
 

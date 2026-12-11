@@ -132,6 +132,16 @@ enum PhotoQuickActionSupport {
                 "completed_todo": completedTodoId != nil,
             ]
         )
+        if outcome.changedState {
+            store.enqueueAnalyticsEvent(
+                name: "photo_quick_action_used",
+                parameters: [
+                    "source": "live_activity",
+                    "action": action,
+                    "result": analyticsResult(outcome),
+                ]
+            )
+        }
     }
 
     private static func pushToLockScreen(store: AppGroupStore) async {

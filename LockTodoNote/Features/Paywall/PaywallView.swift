@@ -4,15 +4,19 @@ import LockTodoNoteShared
 
 /// The paywall.
 ///
-/// Yearly is preselected and carries the savings badge because it is the plan
-/// worth steering toward; the close button is always visible and every price is
-/// shown in full, so nothing here depends on the user missing something.
+/// Yearly is preselected and carries the Best Value + savings badges; Monthly and
+/// Lifetime are always directly visible; StoreKit free trials appear only when the
+/// user is eligible; Free users also see an honest opt-in 24-hour Rewarded Ad Pass
+/// option that keeps the free App Open Ad policy, clearly differentiated from Paid
+/// Pro which removes all ads completely.
 struct PaywallView: View {
     let source: String
 
     @EnvironmentObject private var purchases: PurchaseService
     @EnvironmentObject private var analytics: AnalyticsService
     @EnvironmentObject private var environment: AppEnvironment
+    @EnvironmentObject private var dashboard: DashboardCoordinator
+    @EnvironmentObject private var ads: AdService
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -24,33 +28,24 @@ struct PaywallView: View {
     @State private var didCompletePurchase = false
     @State private var showingAppliedConfirmation = false
     @State private var isAwaitingApproval = false
-    @State private var showsLifetime = false
     @State private var hasAppliedPreview = false
+    @State private var screenToken = UUID()
+    @State private var adPassConfirmationMessage: String?
 
     private var preview: ProPreviewDraft? { environment.pendingProPreview }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 20) {
                     header
-                    if let preview {
-                        DashboardPreviewCard(
-                            snapshot: preview.snapshot,
-                            height: 190,
-                            previewImageData: preview.imageData
-                        )
-                    }
-                    if AdPolicy.isEnabled {
-                        Label(
-                            bilingualString(korean: "Pro에서는 광고 없이 사용", english: "Ad-free with Pro"),
-                            systemImage: "hand.raised.fill"
-                        )
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(palette.textSecondary)
-                    }
+                    previewCard
+                    paidProAdFreeCallout
                     benefits
                     productList
+                    if !purchases.hasPaidEntitlement && !purchases.hasStarterTrial {
+                        rewardedAdPassSection
+                    }
                     footer
                 }
                 .padding(20)
@@ -78,13 +73,47 @@ struct PaywallView: View {
                 }
             }
         }
+        .overlay {
+            RewardedAdOverlayView(screenToken: screenToken)
+        }
+        .onAppear {
+            ads.setPaywallActive(true)
+        }
         .task {
             if !didLogPaywallSeen {
                 didLogPaywallSeen = true
                 analytics.paywallSeen(source: source)
             }
-            if purchases.products.isEmpty { await purchases.loadProducts() }
+            if purchases.products.isEmpty {
+                await purchases.loadProducts()
+            } else {
+                await purchases.refreshIntroOfferEligibility()
+            }
             selectDefaultProduct()
+        }
+        .onChange(of: ads.adPassGrantNotification) { notification in
+            guard let notification else { return }
+            didCompletePurchase = true
+            let templateName = notification.template.displayName
+            let durationText = AdPassTimeFormatter.durationLabel
+            adPassConfirmationMessage = notification.restoredPreferences
+                ? String(
+                    format: appString(
+                        localized: "adPass.templateGrantedRestoredMessage",
+                        defaultValue: "%1$@ is unlocked for %2$@ and your previous settings have been restored."
+                    ),
+                    templateName,
+                    durationText
+                )
+                : String(
+                    format: appString(
+                        localized: "adPass.templateGrantedMessage",
+                        defaultValue: "%1$@ is now unlocked for %2$@."
+                    ),
+                    templateName,
+                    durationText
+                )
+            ads.clearAdPassGrantNotification()
         }
         .alert(
             message ?? "",
@@ -94,6 +123,20 @@ struct PaywallView: View {
             )
         ) {
             Button(appString(localized: "common.ok", defaultValue: "OK")) { message = nil }
+        }
+        .alert(
+            appString(localized: "adPass.templateGrantedTitle", defaultValue: "Template unlocked"),
+            isPresented: Binding(
+                get: { adPassConfirmationMessage != nil },
+                set: { if !$0 { adPassConfirmationMessage = nil } }
+            )
+        ) {
+            Button(appString(localized: "common.done", defaultValue: "Done")) {
+                adPassConfirmationMessage = nil
+                dismiss()
+            }
+        } message: {
+            Text(adPassConfirmationMessage ?? "")
         }
         .alert(
             bilingualString(korean: "Pro가 적용되었습니다.", english: "Pro has been applied."),
@@ -108,6 +151,8 @@ struct PaywallView: View {
         }
         .accessibilityIdentifier("paywall.root")
         .onDisappear {
+            ads.setPaywallActive(environment.paywallRequest != nil || environment.isProInfoPresented)
+            ads.screenDidDisappear(screenToken: screenToken)
             if !didCompletePurchase {
                 environment.recordPaywallDismissal()
                 analytics.paywallDismissed(
@@ -124,11 +169,58 @@ struct PaywallView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(purchaseContext.title)
-                .font(.largeTitle.weight(.heavy))
+                .font(.title.weight(.heavy))
                 .foregroundStyle(palette.textPrimary)
             Text(purchaseContext.detail)
-            .font(.subheadline)
-            .foregroundStyle(palette.textSecondary)
+                .font(.subheadline)
+                .foregroundStyle(palette.textSecondary)
+        }
+    }
+
+    @ViewBuilder
+    private var previewCard: some View {
+        if let preview {
+            DashboardPreviewCard(
+                snapshot: preview.snapshot,
+                height: 184,
+                previewImageData: preview.imageData
+            )
+        } else if source.hasPrefix("photo_") {
+            PhotoQuickActionsPreview(state: Self.photoQuickSampleState)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .frame(height: 152)
+                .background(Color.black.opacity(0.84), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                )
+        } else {
+            DashboardPreviewCard(
+                snapshot: dashboard.currentSnapshot(),
+                height: 156
+            )
+        }
+    }
+
+    @ViewBuilder
+    private var paidProAdFreeCallout: some View {
+        if AdPolicy.isEnabled {
+            HStack(spacing: 10) {
+                Image(systemName: "checkmark.shield.fill")
+                    .foregroundStyle(palette.accent)
+                Text(appString(
+                    localized: "paywall.adFreeHighlight",
+                    defaultValue: "Paid Pro removes all ads completely — no App Open ads and no 24-hour renewals."
+                ))
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(palette.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(palette.accentSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
     }
 
@@ -136,9 +228,9 @@ struct PaywallView: View {
         if source == "starter_trial_ended" {
             return (
                 bilingualString(korean: "무료 체험이 끝났어요", english: "Your free trial has ended"),
-                bilingualString(
-                    korean: "지금은 달력 템플릿만 쓸 수 있어요. 포토·이미지·D-Day 템플릿과 테마, 단축어 무제한을 계속 쓰려면 Pro로 업그레이드하세요.",
-                    english: "Only the Calendar template is available now. Upgrade to keep Photo, Image and D-Day templates, themes and unlimited Shortcuts."
+                appString(
+                    localized: "paywall.context.trialEnded",
+                    defaultValue: "Upgrade to Pro for all templates, multi-button Photo Quick Actions, themes, and an ad-free experience, or unlock 24h access with an ad."
                 ),
                 "sparkles"
             )
@@ -191,6 +283,48 @@ struct PaywallView: View {
                 "bolt"
             )
         }
+        if source == "photo_quick_action_limit" {
+            return (
+                appString(localized: "paywall.context.photoLimit.title", defaultValue: "Add up to 4 Photo Quick Actions"),
+                appString(localized: "paywall.context.photoLimit.detail", defaultValue: "1 instant button is free. Unlock buttons 2–4, timers, daily goals, and reminders with Pro or a 24h ad pass."),
+                "person.crop.circle.badge.checkmark"
+            )
+        }
+        if source == "photo_quick_action_timer" {
+            return (
+                appString(localized: "paywall.context.photoTimer.title", defaultValue: "Time habits right on your Lock Screen"),
+                appString(localized: "paywall.context.photoTimer.detail", defaultValue: "Start, pause, and finish timer sessions for reading, workouts, or study without unlocking."),
+                "timer"
+            )
+        }
+        if source == "photo_quick_action_goal" {
+            return (
+                appString(localized: "paywall.context.photoGoal.title", defaultValue: "Track daily goals at a glance"),
+                appString(localized: "paywall.context.photoGoal.detail", defaultValue: "Set daily count or minute targets and see live progress on every tap."),
+                "target"
+            )
+        }
+        if source == "photo_quick_action_reminder" {
+            return (
+                appString(localized: "paywall.context.photoReminder.title", defaultValue: "Get elapsed-time nudges automatically"),
+                appString(localized: "paywall.context.photoReminder.detail", defaultValue: "Receive a reminder when it has been a set number of hours since your last log."),
+                "bell.badge.fill"
+            )
+        }
+        if source == "photo_quick_action_header" {
+            return (
+                appString(localized: "paywall.context.photoHeader.title", defaultValue: "Customize your card name & D+ counter"),
+                appString(localized: "paywall.context.photoHeader.detail", defaultValue: "Display a custom title and D+ day count across the top of your Photo Quick Actions card."),
+                "calendar.badge.clock"
+            )
+        }
+        if source == "first_lock_screen_success" {
+            return (
+                appString(localized: "paywall.context.firstSuccess.title", defaultValue: "Your Lock Screen is live!"),
+                appString(localized: "paywall.context.firstSuccess.detail", defaultValue: "Personalize it with photo & D-Day cards, multi-button Photo Quick Actions, and an ad-free experience."),
+                "sparkles"
+            )
+        }
         if preview?.template == .photoQuickActions || source.hasPrefix("photo_") {
             return (
                 bilingualString(korean: "잠금화면에서 사진만 누르면 기록 끝", english: "Tap a photo on your Lock Screen to log it"),
@@ -236,9 +370,9 @@ struct PaywallView: View {
                 BenefitRow(
                     icon: "person.crop.circle.badge.checkmark",
                     title: bilingualString(korean: "포토 퀵 액션", english: "Photo Quick Actions"),
-                    detail: bilingualString(
-                        korean: "잠금화면 사진을 눌러 기록·타이머·하루 목표·알림",
-                        english: "Tap Lock Screen photos to log, time, track goals and get reminders"
+                    detail: appString(
+                        localized: "paywall.benefit.photoDetail",
+                        defaultValue: "1 button is free; Pro unlocks up to 4 buttons, timers, daily goals, and reminders."
                     )
                 )
             }
@@ -293,7 +427,7 @@ struct PaywallView: View {
         if purchases.isLoadingProducts {
             ProgressView()
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 40)
+                .padding(.vertical, 32)
         } else if purchases.productLoadFailed {
             VStack(spacing: 12) {
                 Text(
@@ -314,7 +448,7 @@ struct PaywallView: View {
                 .buttonStyle(.bordered)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 24)
+            .padding(.vertical, 20)
         } else {
             VStack(spacing: 12) {
                 ForEach(displayProducts, id: \.id) { product in
@@ -330,38 +464,156 @@ struct PaywallView: View {
                         logPlanSelected(product, isDefault: false)
                     }
                 }
-                if let product = purchases.lifetimeProduct {
-                    DisclosureGroup(isExpanded: $showsLifetime) {
-                        ProductCard(
-                            product: product,
-                            isSelected: selectedProductId == product.id,
-                            badge: nil, trialText: nil, savingsText: nil
-                        ) {
-                            guard selectedProductId != product.id else { return }
-                            selectedProductId = product.id
-                            logPlanSelected(product, isDefault: false)
-                        }
-                        .padding(.top, 8)
-                    } label: {
-                        Text(bilingualString(korean: "평생 이용권 보기", english: "See lifetime access"))
-                            .font(.subheadline)
-                    }
-                    .onChange(of: showsLifetime) { expanded in
-                        if !expanded && selectedProductId == product.id {
-                            selectedProductId = nil
-                            selectDefaultProduct()
-                        }
-                    }
-                }
             }
+        }
+    }
+
+    /// Only non-free template triggers offer a per-template Rewarded Ad Pass on the Paywall.
+    /// Non-template Pro features (themes, Smart Lock Screen, Smart Repeat, Reminders, Shortcuts)
+    /// require Paid Pro — never a global ad pass.
+    private var rewardedTargetTemplate: LockScreenTemplate? {
+        if let template = preview?.template, template.supportsRewardedAdUnlock {
+            return template.adPassKey
+        }
+        if source.hasPrefix("photo_") {
+            return .photoQuickActions
+        }
+        return nil
+    }
+
+    @ViewBuilder
+    private var rewardedAdPassSection: some View {
+        if purchases.hasAdPass {
+            TimelineView(.periodic(from: .now, by: 60)) { context in
+                let remaining = purchases.adPassTimeRemaining(at: context.date) ?? 0
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "play.rectangle.fill")
+                            .foregroundStyle(palette.accent)
+                        Text(appString(localized: "adPass.activeTitle", defaultValue: "Ad Pass active"))
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(palette.textPrimary)
+                        Spacer()
+                        Text(AdPassTimeFormatter.remainingHoursMinutes(remaining))
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(palette.accent)
+                    }
+                    if let expiresAt = purchases.adPassExpirationDate {
+                        Text(String(
+                            format: appString(localized: "adPass.expiresAt", defaultValue: "Expires at %@"),
+                            expiresAt.formatted(date: .abbreviated, time: .shortened)
+                        ))
+                        .font(.caption)
+                        .foregroundStyle(palette.textSecondary)
+                    }
+                    Text(appString(
+                        localized: "adPass.upgradeDifference",
+                        defaultValue: "Ad Pass unlocks Pro features while keeping the free App Open Ad policy. Upgrade to paid Pro above to remove all ads permanently."
+                    ))
+                    .font(.caption)
+                    .foregroundStyle(palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(palette.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(palette.border, lineWidth: 1)
+                )
+            }
+        } else if let target = rewardedTargetTemplate, purchases.canWatchRewardedAd(for: target) {
+            let passState = purchases.templatePassState(for: target)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    Image(systemName: "play.rectangle.fill")
+                        .foregroundStyle(palette.accent)
+                    Text(String(
+                        format: appString(
+                            localized: "adPass.templateSectionTitle",
+                            defaultValue: "Or unlock %1$@ for %2$@"
+                        ),
+                        target.displayName,
+                        AdPassTimeFormatter.durationLabel
+                    ))
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(palette.textPrimary)
+                }
+
+                Text(appString(
+                    localized: "adPass.templateSectionDescription",
+                    defaultValue: "Watch one short ad to unlock only this template without paying. Other templates and Pro features require Pro."
+                ))
+                .font(.caption)
+                .foregroundStyle(palette.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+                Button {
+                    ads.requestRewardedAd(
+                        for: target,
+                        entryPoint: "paywall_\(source)",
+                        screenToken: screenToken
+                    )
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "play.circle.fill")
+                        Text(passState.wasEverGranted
+                            ? AdPassTimeFormatter.watchTemplateRenewCTA
+                            : AdPassTimeFormatter.watchTemplateCTA)
+                        .font(.subheadline.weight(.semibold))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 46)
+                }
+                .background(palette.accentSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(palette.accent.opacity(0.45), lineWidth: 1)
+                )
+                .foregroundStyle(palette.accent)
+                .disabled(purchases.isPurchasing)
+                .accessibilityIdentifier("paywall.watchRewardedAd")
+
+                Text(appString(
+                    localized: "adPass.templateSectionFootnote",
+                    defaultValue: "No auto-billing · Renewable after expiry · Keeps standard App Open Ads (paid Pro removes all ads)"
+                ))
+                .font(.caption2)
+                .foregroundStyle(palette.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(palette.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(palette.border, lineWidth: 1)
+            )
+        } else {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "play.rectangle")
+                    .font(.caption)
+                    .foregroundStyle(palette.textSecondary)
+                    .padding(.top, 2)
+                Text(appString(
+                    localized: "adPass.paywallIndividualNote",
+                    defaultValue: "Individual Lock Screen templates can also be unlocked by watching an ad in the template picker. Paid Pro unlocks all templates, all Pro features, and removes all ads."
+                ))
+                .font(.caption)
+                .foregroundStyle(palette.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(palette.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
     }
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(
-                appString(localized: "paywall.renewalNote",
-                    defaultValue: "Subscriptions renew automatically until cancelled. Manage them in Settings."
+                appString(localized: "paywall.renewalDisclosure",
+                    defaultValue: "Subscriptions auto-renew at the stated price unless cancelled at least 24 hours before the end of the current period or free trial. Manage or cancel anytime in Apple Account Settings. Lifetime is a one-time purchase."
                 )
             )
             .font(.caption)
@@ -382,7 +634,7 @@ struct PaywallView: View {
     }
 
     private var purchaseBar: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: 6) {
             Divider()
             Button {
                 Task { await purchase() }
@@ -408,8 +660,18 @@ struct PaywallView: View {
             .disabled(selectedProduct == nil || purchases.isPurchasing)
             .opacity(selectedProduct == nil ? 0.5 : 1)
             .padding(.horizontal, 20)
-            .padding(.top, 12)
-            .padding(.bottom, 8)
+            .padding(.top, 10)
+
+            Button {
+                dismiss()
+            } label: {
+                Text(appString(localized: "paywall.continueFree", defaultValue: "Continue for free"))
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(palette.textSecondary)
+                    .padding(.vertical, 6)
+            }
+            .accessibilityIdentifier("paywall.continueFree")
+            .padding(.bottom, 6)
         }
         .background(.bar)
     }
@@ -420,9 +682,10 @@ struct PaywallView: View {
         purchases.products.first { $0.id == selectedProductId }
     }
 
+    /// Yearly, Monthly, and Lifetime are all visible so users can compare openly.
     private var displayProducts: [Product] {
         // Keep both legacy annual IDs valid for restoration, but sell one annual choice.
-        [purchases.yearlyProduct, purchases.monthlyProduct].compactMap { $0 }
+        [purchases.yearlyProduct, purchases.monthlyProduct, purchases.lifetimeProduct].compactMap { $0 }
     }
 
     /// Yearly first — the plan with the best value per month.
@@ -430,7 +693,6 @@ struct PaywallView: View {
         guard selectedProductId == nil else { return }
         guard let product = purchases.yearlyProduct ?? purchases.products.first else { return }
         selectedProductId = product.id
-        showsLifetime = product.id == ProductIdentifiers.lifetime
         logPlanSelected(product, isDefault: true)
     }
 
@@ -457,7 +719,7 @@ struct PaywallView: View {
         )
         switch await purchases.purchase(product) {
         case .success:
-            analytics.isPremium = purchases.hasPurchasedPro
+            analytics.isPremium = purchases.hasPaidEntitlement
             analytics.purchaseCompleted(
                 productId: product.id,
                 source: source,
@@ -529,7 +791,7 @@ struct PaywallView: View {
         analytics.restoreCompleted(result: restoreResult(outcome))
         switch outcome {
         case .restored:
-            analytics.isPremium = purchases.hasPurchasedPro
+            analytics.isPremium = purchases.hasPaidEntitlement
             didCompletePurchase = true
             let application = await environment.applyPendingProValue()
             hasAppliedPreview = application.valueApplied
@@ -626,13 +888,23 @@ struct PaywallView: View {
     }
 
     private var ctaDetail: String? {
-        guard let product = selectedProduct,
-              purchases.isEligibleForFreeTrial(product) else { return nil }
-        if ProductIdentifiers.isYearly(product.id) {
-            return bilingualString(korean: "이후 연 \(product.displayPrice)", english: "Then \(product.displayPrice)/year")
+        guard let product = selectedProduct else { return nil }
+        if purchases.isEligibleForFreeTrial(product) {
+            if ProductIdentifiers.isYearly(product.id) {
+                return String(
+                    format: appString(localized: "paywall.afterTrialYearly", defaultValue: "Then %@/year, cancel anytime"),
+                    product.displayPrice
+                )
+            }
+            if product.id == ProductIdentifiers.monthly {
+                return String(
+                    format: appString(localized: "paywall.afterTrialMonthly", defaultValue: "Then %@/month, cancel anytime"),
+                    product.displayPrice
+                )
+            }
         }
-        if product.id == ProductIdentifiers.monthly {
-            return bilingualString(korean: "이후 월 \(product.displayPrice)", english: "Then \(product.displayPrice)/month")
+        if product.id == ProductIdentifiers.lifetime {
+            return appString(localized: "product.oneTimeNoRenewal", defaultValue: "Pay once · No subscription · Ad-free forever")
         }
         return nil
     }
@@ -645,6 +917,36 @@ struct PaywallView: View {
         case .year: return bilingualString(korean: "년", english: "year")
         @unknown default: return ""
         }
+    }
+
+    private static var photoQuickSampleState: PhotoQuickActionsActivityState {
+        let now = Date()
+        func ago(_ minutes: Double) -> Double { now.addingTimeInterval(-minutes * 60).timeIntervalSince1970 }
+        return PhotoQuickActionsActivityState(
+            buttons: [
+                PhotoQuickButtonActivityState(
+                    id: "water", title: bilingualString(korean: "물 마시기", english: "Water"), photoFileName: nil,
+                    symbolName: "drop.fill", mode: PhotoQuickActionMode.instantComplete.rawValue,
+                    isDone: true, doneAt: ago(25), todayCount: 3, dailyGoal: 8),
+                PhotoQuickButtonActivityState(
+                    id: "pill", title: bilingualString(korean: "약", english: "Medicine"), photoFileName: nil,
+                    symbolName: "pills.fill", mode: PhotoQuickActionMode.instantComplete.rawValue,
+                    isDone: true, doneAt: ago(130), todayCount: 2, dailyGoal: 2),
+                PhotoQuickButtonActivityState(
+                    id: "read", title: bilingualString(korean: "독서", english: "Reading"), photoFileName: nil,
+                    symbolName: "book.fill", mode: PhotoQuickActionMode.timerRecord.rawValue,
+                    isDone: true, doneAt: ago(60), todaySeconds: 1_920, todayCount: 1, dailyGoal: 30),
+                PhotoQuickButtonActivityState(
+                    id: "walk", title: bilingualString(korean: "산책", english: "Walk"), photoFileName: nil,
+                    symbolName: "figure.walk", mode: PhotoQuickActionMode.instantComplete.rawValue,
+                    isDone: false),
+            ],
+            timer: nil,
+            doneCount: 6,
+            dateKey: FlutterDate.dateKey(now),
+            title: appString(localized: "paywall.sampleRoutineTitle", defaultValue: "Daily routine"),
+            anchorDate: nil
+        )
     }
 }
 
@@ -717,8 +1019,8 @@ private struct ProductCard: View {
                             .font(.caption.weight(.bold))
                             .foregroundStyle(palette.accent)
                     }
-                    if let perMonth {
-                        Text(perMonth)
+                    if let subtitle {
+                        Text(subtitle)
                             .font(.caption)
                             .foregroundStyle(palette.textTertiary)
                     }
@@ -754,15 +1056,18 @@ private struct ProductCard: View {
         }
     }
 
-    /// Only meaningful for the yearly plan, where the monthly equivalent is the
-    /// number people actually compare.
-    private var perMonth: String? {
-        guard ProductIdentifiers.isYearly(product.id) else { return nil }
-        let monthly = product.price / 12
-        let formatted = monthly.formatted(product.priceFormatStyle)
-        return String(
-            format: appString(localized: "product.perMonth", defaultValue: "%@ per month"),
-            formatted
-        )
+    private var subtitle: String? {
+        if ProductIdentifiers.isYearly(product.id) {
+            let monthly = product.price / 12
+            let formatted = monthly.formatted(product.priceFormatStyle)
+            return String(
+                format: appString(localized: "product.perMonth", defaultValue: "%@ per month"),
+                formatted
+            )
+        }
+        if product.id == ProductIdentifiers.lifetime {
+            return appString(localized: "product.oneTime", defaultValue: "One-time purchase")
+        }
+        return nil
     }
 }

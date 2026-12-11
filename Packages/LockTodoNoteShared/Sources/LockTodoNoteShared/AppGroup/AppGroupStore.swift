@@ -86,21 +86,23 @@ public struct AppGroupStore: Sendable {
                   let modified = attributes[.modificationDate] as? Date else { continue }
             revisions[name] = [modified.timeIntervalSince1970, (attributes[.size] as? NSNumber)?.doubleValue ?? 0]
         }
-        let entitlement = Entitlement(cachedJSON: defaults.string(forKey: FlutterPreferenceKeys.purchaseState))
+        let entitlement = SharedEntitlementResolver.resolve(defaults: defaults, store: self)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         var context: [String: Any] = [
             "files": revisions,
             "followToday": defaults.object(forKey: FlutterPreferenceKeys.followToday) as? Bool ?? true,
             "settings": (try? encoder.encode(LockScreenSettings.load(from: defaults))) ?? Data(),
-            "cachedIsPro": entitlement.isPro,
+            "cachedIsPro": entitlement.hasProFeatures,
+            "accessTier": entitlement.accessTier.rawValue,
+            "unlockedTemplates": entitlement.unlockedTemplates.keys.map(\.rawValue).sorted(),
             "timeZone": TimeZone.current.identifier,
             "utcOffset": TimeZone.current.secondsFromGMT(),
             "process": ProcessInfo.processInfo.processIdentifier,
             "version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
             "build": Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
         ]
-        if let expiry = entitlement.expirationDate { context["expiry"] = expiry.timeIntervalSince1970 }
+        if let expiry = entitlement.nextExpirationDate() { context["expiry"] = expiry.timeIntervalSince1970 }
         return context
     }
 
@@ -320,7 +322,9 @@ public struct AppGroupStore: Sendable {
             #else
             context["origin_environment"] = "release_unknown"
             #endif
-            context["is_premium"] = dashboardState()?["isPro"] as? Bool == true ? 1 : 0
+            let resolvedEntitlement = SharedEntitlementResolver.resolve(defaults: defaults, store: self, now: createdAt)
+            context["is_premium"] = resolvedEntitlement.hasPaidEntitlement ? 1 : 0
+            context["entitlement_state"] = resolvedEntitlement.entitlementStateLabel
             let event = QueuedAnalyticsEvent(
                 id: eventId,
                 name: name,

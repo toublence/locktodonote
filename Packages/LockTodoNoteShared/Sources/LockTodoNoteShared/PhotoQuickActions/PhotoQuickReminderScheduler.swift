@@ -76,6 +76,7 @@ public enum PhotoQuickReminderScheduler {
         )
         let status = await center.notificationSettings().authorizationStatus
         guard status == .authorized || status == .provisional else { return }
+        guard SharedEntitlementResolver.resolve(from: store, now: now).canUsePhotoQuickActionsPro else { return }
 
         let quick = PhotoQuickActionStore(store: store)
         let config = quick.loadConfig()

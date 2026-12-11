@@ -40,7 +40,7 @@ final class ReminderSyncService: ObservableObject {
         isEnabled = store.defaults?.bool(forKey: ReminderSyncPreferences.enabledKey) ?? false
         selectedListIDs = Set(store.defaults?.stringArray(forKey: ReminderSyncPreferences.calendarsKey) ?? [])
         lastSync = store.defaults?.object(forKey: ReminderSyncPreferences.lastSyncKey) as? Date
-        isPro = Entitlement(cachedJSON: store.defaults?.string(forKey: FlutterPreferenceKeys.purchaseState)).isPro
+        isPro = SharedEntitlementResolver.resolve(from: store).hasProFeatures
         if observeChanges {
             Self.activeService = self
             changes = NotificationCenter.default.publisher(for: .EKEventStoreChanged)

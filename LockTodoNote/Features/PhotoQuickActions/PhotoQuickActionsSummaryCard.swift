@@ -10,12 +10,15 @@ struct PhotoQuickActionsSummaryCard: View {
     @EnvironmentObject private var environment: AppEnvironment
     @EnvironmentObject private var cardStore: CardStore
     @EnvironmentObject private var dashboard: DashboardCoordinator
+    @EnvironmentObject private var purchases: PurchaseService
+    @EnvironmentObject private var ads: AdService
     @Environment(\.palette) private var palette
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     @State private var message: String?
     /// Bumped after each action so the state below is re-read.
     @State private var revision = 0
+    @State private var screenToken = UUID()
 
     private var isRegular: Bool { horizontalSizeClass == .regular }
     private var avatarSize: CGFloat { isRegular ? 84 : 64 }
@@ -27,12 +30,43 @@ struct PhotoQuickActionsSummaryCard: View {
         let config = store.loadConfig()
         let timer = store.loadTimer()
         let records = store.loadRecords()
+        let hasPro = purchases.canUsePhotoQuickActionsPro
         let state = PhotoQuickActionResolver.activityState(
             config: config, cards: cardStore.cards, pending: environment.appGroup.pendingCompletedTodos(),
-            timer: timer, records: records, now: Date()
+            timer: timer, records: records, now: Date(), hasProFeatures: hasPro
         )
+        let pausedExtraCount = hasPro ? 0 : max(0, config.buttons.count - PhotoQuickActionResolver.freeMaxButtons)
         VStack(alignment: .leading, spacing: 16) {
             header(doneCount: state.doneCount, hasButtons: !config.buttons.isEmpty)
+
+            if pausedExtraCount > 0 {
+                Button {
+                    environment.requestPaywall(source: "photo_quick_action_limit")
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "lock.fill")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(palette.accent)
+                        Text(String(
+                            format: appString(
+                                localized: "photoQuick.preservedExtraButtons",
+                                defaultValue: "%d additional saved button(s) are preserved. Unlock with Pro or Ad Pass."
+                            ),
+                            pausedExtraCount
+                        ))
+                        .font(.caption)
+                        .foregroundStyle(palette.textSecondary)
+                        .multilineTextAlignment(.leading)
+                        Spacer(minLength: 4)
+                        Image(systemName: "chevron.right")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(palette.textTertiary)
+                    }
+                    .padding(10)
+                    .background(palette.accentSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            }
 
             if let recordId = state.undoRecordId, timer == nil {
                 Button {
@@ -50,7 +84,7 @@ struct PhotoQuickActionsSummaryCard: View {
                 .accessibilityIdentifier("photoQuick.undo")
             }
 
-            // Always four slots: free ones invite adding another button.
+            // Always four slots: slot 1 is free; slots 2-4 invite Pro or 24h Ad Pass.
             HStack(alignment: .top, spacing: 8) {
                 ForEach(state.buttons) { button in
                     buttonCell(
@@ -61,13 +95,56 @@ struct PhotoQuickActionsSummaryCard: View {
                             .max { $0.endedAt < $1.endedAt }?.id
                     )
                 }
-                ForEach(0..<max(0, PhotoQuickActionConfig.maxButtons - state.buttons.count), id: \.self) { _ in
-                    addCell
+                ForEach(state.buttons.count..<PhotoQuickActionConfig.maxButtons, id: \.self) { slotIndex in
+                    addCell(requiresPro: !hasPro && slotIndex >= PhotoQuickActionResolver.freeMaxButtons)
                 }
             }
             .padding(.vertical, 14)
             .padding(.horizontal, 8)
             .background(palette.surfaceSoft, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+            if !hasPro && purchases.canWatchRewardedAd(for: .photoQuickActions) {
+                let passState = purchases.templatePassState(for: .photoQuickActions)
+                Button {
+                    ads.requestRewardedAd(
+                        for: .photoQuickActions,
+                        entryPoint: "photo_quick_summary",
+                        screenToken: screenToken
+                    )
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "play.rectangle.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(palette.accent)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(passState.wasEverGranted
+                                ? AdPassTimeFormatter.watchTemplateRenewCTA
+                                : AdPassTimeFormatter.watchTemplateCTA)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(palette.accent)
+                            Text(appString(
+                                localized: "adPass.templateOnlyCaption",
+                                defaultValue: "Unlocks this template only · No auto-billing"
+                            ))
+                            .font(.caption2)
+                            .foregroundStyle(palette.textSecondary)
+                        }
+                        Spacer(minLength: 4)
+                        Image(systemName: "chevron.right")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(palette.accent.opacity(0.75))
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .background(palette.accentSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(palette.accent.opacity(0.35), lineWidth: 1)
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("photoQuick.watchRewardedAd")
+            }
 
             if let timer {
                 PhotoQuickTimerControlRow(
@@ -95,6 +172,9 @@ struct PhotoQuickActionsSummaryCard: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             revision += 1
+        }
+        .onDisappear {
+            ads.screenDidDisappear(screenToken: screenToken)
         }
     }
 
@@ -166,16 +246,28 @@ struct PhotoQuickActionsSummaryCard: View {
             : appString(localized: "photoQuick.logsNow", defaultValue: "Logs it now"))
     }
 
-    private var addCell: some View {
-        Button(action: onEdit) {
+    private func addCell(requiresPro: Bool) -> some View {
+        Button {
+            if requiresPro {
+                environment.requestPaywall(source: "photo_quick_action_limit")
+            } else {
+                onEdit()
+            }
+        } label: {
             VStack(spacing: 6) {
                 Circle()
                     .strokeBorder(palette.border, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
                     .frame(width: avatarSize, height: avatarSize)
-                    .overlay(Image(systemName: "plus").font(.title3.weight(.semibold)).foregroundStyle(palette.textTertiary))
-                Text(appString(localized: "photoQuick.add", defaultValue: "Add"))
+                    .overlay(
+                        Image(systemName: requiresPro ? "lock.fill" : "plus")
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(requiresPro ? palette.accent : palette.textTertiary)
+                    )
+                Text(requiresPro
+                     ? appString(localized: "template.pro", defaultValue: "Pro")
+                     : appString(localized: "photoQuick.add", defaultValue: "Add"))
                     .font(.subheadline)
-                    .foregroundStyle(palette.textTertiary)
+                    .foregroundStyle(requiresPro ? palette.accent : palette.textTertiary)
                 Text(" ").font(.caption)
             }
             .frame(maxWidth: .infinity)

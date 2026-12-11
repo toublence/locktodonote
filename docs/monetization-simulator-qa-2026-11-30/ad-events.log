@@ -1,0 +1,189 @@
+iPhone 17 Pro Max · iOS 26.1 · Firebase Analytics SDK 12.18.0
+2026-11-30 KST · Firebase SDK event records filtered to advertising and pass fields
+2026-11-30 22:20:22.986 app_open_ad_skipped
+  ad_format = app_open
+  reason = entitlement_unresolved
+2026-11-30 22:20:23.492 rewarded_ad_request
+  ad_format = rewarded
+  ad_request_id = 72BDFDC8-F9F7-46BE-BA28-4D82AE7B03EC
+  ad_unit = ca-app-pub-3940256099942544/1712485313
+  consent_state = 2
+  entry_point = paywall
+  trigger = preload
+2026-11-30 22:20:34.560 rewarded_ad_loaded
+  ad_format = rewarded
+  ad_request_id = 72BDFDC8-F9F7-46BE-BA28-4D82AE7B03EC
+  ad_unit = ca-app-pub-3940256099942544/1712485313
+  consent_state = 2
+  entry_point = paywall
+  load_duration_ms = 17071
+  mediation_adapter = GADMAdapterGoogleAdMobAds
+2026-11-30 22:21:01.987 rewarded_button_click
+  ad_format = rewarded
+  ad_request_id = 976587FF-DE05-4490-8E6D-84CF667A9B7A
+  ad_unit = ca-app-pub-3940256099942544/1712485313
+  entry_point = settings_pro_section
+2026-11-30 22:21:05.458 rewarded_ad_show_attempt
+  ad_format = rewarded
+  ad_request_id = 72BDFDC8-F9F7-46BE-BA28-4D82AE7B03EC
+  ad_unit = ca-app-pub-3940256099942544/1712485313
+  entry_point = settings_pro_section
+  mediation_adapter = GADMAdapterGoogleAdMobAds
+2026-11-30 22:21:11.796 rewarded_ad_impression
+  ad_format = rewarded
+  ad_request_id = 72BDFDC8-F9F7-46BE-BA28-4D82AE7B03EC
+  ad_unit = ca-app-pub-3940256099942544/1712485313
+  entry_point = settings_pro_section
+  mediation_adapter = GADMAdapterGoogleAdMobAds
+2026-11-30 22:21:11.796 rewarded_ad_paid
+  ad_format = rewarded
+  ad_request_id = 72BDFDC8-F9F7-46BE-BA28-4D82AE7B03EC
+  ad_unit = ca-app-pub-3940256099942544/1712485313
+  entry_point = settings_pro_section
+  mediation_adapter = GADMAdapterGoogleAdMobAds
+2026-11-30 22:21:15.709 rewarded_ad_earned
+  ad_format = rewarded
+  ad_request_id = 72BDFDC8-F9F7-46BE-BA28-4D82AE7B03EC
+  ad_unit = ca-app-pub-3940256099942544/1712485313
+  entry_point = settings_pro_section
+  reward_amount = 10
+  reward_type = coins
+2026-11-30 22:21:15.709 rewarded_pass_granted
+  ad_request_id = 72BDFDC8-F9F7-46BE-BA28-4D82AE7B03EC
+  entry_point = settings_pro_section
+  grant_count = 1
+2026-11-30 22:21:24.853 rewarded_ad_dismissed
+  ad_format = rewarded
+  ad_request_id = 72BDFDC8-F9F7-46BE-BA28-4D82AE7B03EC
+  ad_unit = ca-app-pub-3940256099942544/1712485313
+  earned_reward = 1
+  entry_point = settings_pro_section
+  impression_recorded = 1
+2026-11-30 22:22:00.439 app_open_ad_skipped
+  ad_format = app_open
+  reason = entitlement_unresolved
+2026-11-30 22:24:38.618 app_open_ad_request
+  ad_format = app_open
+  ad_request_id = 212DEDF8-85DC-4AD4-A185-3D848D44CF3A
+  ad_unit = ca-app-pub-3940256099942544/5575463023
+  consent_state = 2
+  entry_point = app_open
+2026-11-30 22:24:38.628 app_open_ad_loaded
+  ad_format = app_open
+  ad_request_id = 212DEDF8-85DC-4AD4-A185-3D848D44CF3A
+  ad_unit = ca-app-pub-3940256099942544/5575463023
+  consent_state = 2
+  entry_point = app_open
+  load_duration_ms = 10216
+  mediation_adapter = GADMAdapterGoogleAdMobAds
+2026-11-30 22:25:01.398 app_open_ad_show_attempt
+  ad_format = app_open
+  ad_request_id = 212DEDF8-85DC-4AD4-A185-3D848D44CF3A
+  ad_unit = ca-app-pub-3940256099942544/5575463023
+  entry_point = app_open
+  mediation_adapter = GADMAdapterGoogleAdMobAds
+2026-11-30 22:25:04.058 app_open_ad_impression
+  ad_format = app_open
+  ad_request_id = 212DEDF8-85DC-4AD4-A185-3D848D44CF3A
+  ad_unit = ca-app-pub-3940256099942544/5575463023
+  entry_point = app_open
+  mediation_adapter = GADMAdapterGoogleAdMobAds
+2026-11-30 22:25:04.059 app_open_ad_paid
+  ad_format = app_open
+  ad_request_id = 212DEDF8-85DC-4AD4-A185-3D848D44CF3A
+  ad_unit = ca-app-pub-3940256099942544/5575463023
+  entry_point = app_open
+  mediation_adapter = GADMAdapterGoogleAdMobAds
+2026-11-30 22:25:39.094 app_open_ad_dismissed
+  ad_format = app_open
+  ad_request_id = 212DEDF8-85DC-4AD4-A185-3D848D44CF3A
+  ad_unit = ca-app-pub-3940256099942544/5575463023
+  entry_point = app_open
+  impression_recorded = 1
+2026-11-30 22:25:39.273 app_open_ad_request
+  ad_format = app_open
+  ad_request_id = 5360940B-844E-4CB5-A8B9-4B60B2160836
+  ad_unit = ca-app-pub-3940256099942544/5575463023
+  consent_state = 2
+  entry_point = app_open
+2026-11-30 22:25:42.767 app_open_ad_loaded
+  ad_format = app_open
+  ad_request_id = 5360940B-844E-4CB5-A8B9-4B60B2160836
+  ad_unit = ca-app-pub-3940256099942544/5575463023
+  consent_state = 2
+  entry_point = app_open
+  load_duration_ms = 4007
+  mediation_adapter = GADMAdapterGoogleAdMobAds
+2026-11-30 22:37:41.009 rewarded_ad_request
+  ad_format = rewarded
+  ad_request_id = CCF4F843-B3A3-4EE4-91A2-FF16FB06BC40
+  ad_unit = ca-app-pub-6169297934919363/1584047853
+  consent_state = 2
+  entry_point = paywall
+  trigger = preload
+2026-11-30 22:37:47.413 rewarded_ad_load_failed
+  ad_format = rewarded
+  ad_request_id = CCF4F843-B3A3-4EE4-91A2-FF16FB06BC40
+  ad_unit = ca-app-pub-6169297934919363/1584047853
+  consent_state = 2
+  entry_point = paywall
+  error_code = 5
+  error_domain = com.google.admob
+  load_duration_ms = 12378
+  reason = sdk_timeout
+2026-11-30 22:37:47.413 rewarded_ad_request
+  ad_format = rewarded
+  ad_request_id = B0323564-50E9-44BC-B265-15913B549819
+  ad_unit = ca-app-pub-6169297934919363/1584047853
+  consent_state = 2
+  entry_point = paywall
+  trigger = preload
+2026-11-30 22:37:49.723 rewarded_button_click
+  ad_format = rewarded
+  ad_request_id = 989691B8-3851-40C3-B3C5-958170178F11
+  ad_unit = ca-app-pub-6169297934919363/1584047853
+  entry_point = settings_pro_section
+2026-11-30 22:37:50.899 rewarded_ad_loaded
+  ad_format = rewarded
+  ad_request_id = B0323564-50E9-44BC-B265-15913B549819
+  ad_unit = ca-app-pub-6169297934919363/1584047853
+  consent_state = 2
+  entry_point = settings_pro_section
+  load_duration_ms = 4563
+  mediation_adapter = GADMAdapterGoogleAdMobAds
+2026-11-30 22:37:52.692 rewarded_ad_show_attempt
+  ad_format = rewarded
+  ad_request_id = B0323564-50E9-44BC-B265-15913B549819
+  ad_unit = ca-app-pub-6169297934919363/1584047853
+  entry_point = settings_pro_section
+  mediation_adapter = GADMAdapterGoogleAdMobAds
+2026-11-30 22:37:53.344 rewarded_ad_impression
+  ad_format = rewarded
+  ad_request_id = B0323564-50E9-44BC-B265-15913B549819
+  ad_unit = ca-app-pub-6169297934919363/1584047853
+  entry_point = settings_pro_section
+  mediation_adapter = GADMAdapterGoogleAdMobAds
+2026-11-30 22:37:54.868 rewarded_ad_paid
+  ad_format = rewarded
+  ad_request_id = B0323564-50E9-44BC-B265-15913B549819
+  ad_unit = ca-app-pub-6169297934919363/1584047853
+  entry_point = settings_pro_section
+  mediation_adapter = GADMAdapterGoogleAdMobAds
+2026-11-30 22:37:59.412 rewarded_ad_earned
+  ad_format = rewarded
+  ad_request_id = B0323564-50E9-44BC-B265-15913B549819
+  ad_unit = ca-app-pub-6169297934919363/1584047853
+  entry_point = settings_pro_section
+  reward_amount = 1
+  reward_type = Reward
+2026-11-30 22:37:59.804 rewarded_pass_granted
+  ad_request_id = B0323564-50E9-44BC-B265-15913B549819
+  entry_point = settings_pro_section
+  grant_count = 1
+2026-11-30 22:38:24.516 rewarded_ad_dismissed
+  ad_format = rewarded
+  ad_request_id = B0323564-50E9-44BC-B265-15913B549819
+  ad_unit = ca-app-pub-6169297934919363/1584047853
+  earned_reward = 1
+  entry_point = settings_pro_section
+  impression_recorded = 1

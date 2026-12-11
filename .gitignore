@@ -17,3 +17,6 @@ Packages/*/.build/
 
 # macOS
 .DS_Store
+
+# Archives (GitHub 100MB limit)
+*.zip

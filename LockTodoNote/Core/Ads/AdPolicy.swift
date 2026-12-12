@@ -2,16 +2,12 @@ import Foundation
 
 /// Central advertising configuration for LockTodoNote.
 ///
-/// Four AdMob formats are enabled for free users (`!hasAdFreeAccess`):
-/// 1. Anchored Adaptive Banner (bottom of main tabs, hidden during protected flows)
-/// 2. Interstitial Ad (natural completion moments, preloaded-only, 180s shared cooldown)
-/// 3. App Open Ad (foreground return after onboarding, 60s dwell, 180s shared cooldown)
-/// 4. Rewarded Ad (opt-in 24-hour Pro Ad Pass, on-demand preloaded on eligible screens)
+/// Three AdMob formats are enabled for free users (`!hasAdFreeAccess`):
+/// 1. Interstitial Ad (natural completion moments, preloaded-only, 180s shared cooldown)
+/// 2. App Open Ad (foreground return after onboarding, 60s dwell, 180s shared cooldown)
+/// 3. Rewarded Ad (opt-in 24-hour Pro Ad Pass, on-demand preloaded on eligible screens)
+/// Banner ads were removed on 2026-12-11.
 enum AdPolicy {
-    static let productionBannerUnitID = "ca-app-pub-6169297934919363/8606002846"
-    /// Google's official iOS Adaptive Banner test ad unit ID.
-    static let testBannerUnitID = "ca-app-pub-3940256099942544/2435281174"
-
     static let productionInterstitialUnitID = "ca-app-pub-6169297934919363/2039180755"
     /// Google's official iOS Interstitial test ad unit ID.
     static let testInterstitialUnitID = "ca-app-pub-3940256099942544/4411468910"
@@ -58,19 +54,16 @@ enum AdPolicy {
     @MainActor static var qaTestDeviceVerified = false
     @MainActor static var qaPresentationBlocked: Bool { usesProductionUnitsForQA && !qaTestDeviceVerified }
     static var isTest: Bool { !usesProductionUnitsForQA }
-    static var bannerUnitID: String { usesProductionUnitsForQA ? productionBannerUnitID : testBannerUnitID }
     static var interstitialUnitID: String { usesProductionUnitsForQA ? productionInterstitialUnitID : testInterstitialUnitID }
     static var appOpenUnitID: String { usesProductionUnitsForQA ? productionAppOpenUnitID : testAppOpenUnitID }
     static var rewardedUnitID: String? { usesProductionUnitsForQA ? productionRewardedUnitID : testRewardedUnitID }
     #else
     static let isTest = false
-    static let bannerUnitID = productionBannerUnitID
     static let interstitialUnitID = productionInterstitialUnitID
     static let appOpenUnitID = productionAppOpenUnitID
     static var rewardedUnitID: String? { productionRewardedUnitID }
     #endif
 
-    static let bannerPlacement = "main_tab_bottom"
     static let defaultInterstitialPlacement = "natural_completion"
     static let appOpenPlacement = "app_open"
     static let defaultRewardedPlacement = "paywall"

@@ -1,3 +1,4 @@
+import ActivityKit
 import Foundation
 import Testing
 import UIKit
@@ -123,9 +124,7 @@ struct AppOpenAdPolicyEvaluatorTests {
         #expect(AdPolicy.consentRetryDelay(forFailureCount: 10) == 300)
     }
 
-    @Test func adPolicyDefinesAllFourFormatsWithProductionAndTestIDs() {
-        #expect(AdPolicy.productionBannerUnitID == "ca-app-pub-6169297934919363/8606002846")
-        #expect(AdPolicy.testBannerUnitID == "ca-app-pub-3940256099942544/2435281174")
+    @Test func adPolicyDefinesFullScreenFormatsWithProductionAndTestIDs() {
         #expect(AdPolicy.productionInterstitialUnitID == "ca-app-pub-6169297934919363/2039180755")
         #expect(AdPolicy.testInterstitialUnitID == "ca-app-pub-3940256099942544/4411468910")
         #expect(AdPolicy.productionAppOpenUnitID == "ca-app-pub-6169297934919363/1667809967")
@@ -231,6 +230,13 @@ struct InterstitialAdPolicyEvaluatorTests {
 @MainActor
 struct LiveActivityGuardTests {
     @Test func startDefersWhenAppIsNotForegroundActive() async {
+        // A Live Activity left running on a real device (e.g. by UI tests) sends
+        // start() down the update path; end it so this test sees a clean state.
+        if #available(iOS 16.2, *) {
+            for activity in Activity<GlanceDashboardAttributes>.activities {
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
+        }
         let suite = "test.liveactivity.fg.\(UUID().uuidString)"
         defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
         let store = AppGroupStore(suiteName: suite)
@@ -360,10 +366,6 @@ struct MonetizationAnalyticsContractTests {
         service.interstitialAdDismissed(entryPoint: "template_applied", requestId: "in1", impressionRecorded: true)
         service.interstitialAdSkipped(entryPoint: "content_saved", reason: "save_interval_not_reached")
 
-        service.bannerAdLoaded(requestId: "bn1", adapterName: "GADMAdapterGoogle")
-        service.bannerAdLoadFailed(requestId: "bn2", errorCode: 1, errorDomain: "com.google.admob", reason: "no_fill")
-        service.bannerAdImpression(requestId: "bn1", adapterName: "GADMAdapterGoogle")
-        service.bannerAdPaid(requestId: "bn1", value: 0.001, currency: "USD", precision: 2, adapterName: "GADMAdapterGoogle")
 
         service.adConsentFailed(errorCode: 4, stage: "request_consent_info_update")
 
@@ -386,7 +388,6 @@ struct MonetizationAnalyticsContractTests {
             "interstitial_ad_request", "interstitial_ad_loaded", "interstitial_ad_load_failed",
             "interstitial_ad_show_attempt", "interstitial_ad_show_failed", "interstitial_ad_impression",
             "interstitial_ad_paid", "interstitial_ad_dismissed", "interstitial_ad_skipped",
-            "banner_ad_loaded", "banner_ad_load_failed", "banner_ad_impression", "banner_ad_paid",
             "ad_consent_failed",
             "first_lock_screen_activated", "photo_quick_action_used",
             "trial_started", "trial_converted",

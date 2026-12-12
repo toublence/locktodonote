@@ -180,17 +180,19 @@ final class LiveActivityService: ObservableObject {
         store.saveDashboardState(snapshot.dictionary(isPro: isPro))
 
         let sanitizedState = GlanceDashboardAttributes.ContentState(snapshot: snapshot).sanitizedForLiveActivity()
-        let existingActivities = Activity<GlanceDashboardAttributes>.activities
-        let activeActivities = existingActivities.filter { $0.activityState == .active }
-        if !activeActivities.isEmpty {
+        let hasActiveActivity = Activity<GlanceDashboardAttributes>.activities
+            .contains { $0.activityState == .active }
+        if hasActiveActivity {
             store.defaults?.set(false, forKey: FlutterPreferenceKeys.explicitlyStoppedLiveActivity)
             pendingStartRequest = nil
             hasPendingStartRequest = false
             let content = ActivityContent(state: sanitizedState, staleDate: staleDate())
-            for activity in activeActivities {
+            // Read `activities` fresh per loop (as `endAll()` does): a non-Sendable
+            // Activity held in a local array cannot be sent under Swift 6 checking.
+            for activity in Activity<GlanceDashboardAttributes>.activities where activity.activityState == .active {
                 await activity.update(content)
             }
-            for stale in existingActivities where stale.activityState != .active {
+            for stale in Activity<GlanceDashboardAttributes>.activities where stale.activityState != .active {
                 await stale.end(nil, dismissalPolicy: .immediate)
             }
             refreshState()

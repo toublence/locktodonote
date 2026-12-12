@@ -62,8 +62,6 @@ struct AppShellView: View {
             }
             .id(languageStore.selection)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            AnchoredAdaptiveBannerView()
         }
         .background(palette.background)
         .onPreferenceChange(ShellBackActionPreferenceKey.self) { backAction = $0 }

@@ -1083,65 +1083,6 @@ final class AnalyticsService: ObservableObject {
         ])
     }
 
-    // MARK: Banner Ad events
-
-    func bannerAdLoaded(requestId: String, adapterName: String?) {
-        var params = baseAdParameters(
-            format: "banner",
-            unitID: AdPolicy.bannerUnitID,
-            requestId: requestId,
-            entryPoint: AdPolicy.bannerPlacement,
-            adapterName: adapterName
-        )
-        params["result"] = "success"
-        log("banner_ad_loaded", params)
-    }
-
-    func bannerAdLoadFailed(requestId: String, errorCode: Int?, errorDomain: String?, reason: String) {
-        var params = baseAdParameters(
-            format: "banner",
-            unitID: AdPolicy.bannerUnitID,
-            requestId: requestId,
-            entryPoint: AdPolicy.bannerPlacement,
-            errorCode: errorCode,
-            errorDomain: errorDomain,
-            reason: reason
-        )
-        params["result"] = "fail"
-        log("banner_ad_load_failed", params)
-    }
-
-    func bannerAdImpression(requestId: String, adapterName: String?) {
-        var params = baseAdParameters(
-            format: "banner",
-            unitID: AdPolicy.bannerUnitID,
-            requestId: requestId,
-            entryPoint: AdPolicy.bannerPlacement,
-            adapterName: adapterName
-        )
-        params["result"] = "success"
-        log("banner_ad_impression", params)
-    }
-
-    /// Custom ILAR telemetry event for Banner Ad. Distinct from Firebase's automatic `ad_impression`.
-    func bannerAdPaid(requestId: String, value: Decimal, currency: String, precision: Int, adapterName: String?) {
-        let doubleValue = NSDecimalNumber(decimal: value).doubleValue
-        var params = baseAdParameters(
-            format: "banner",
-            unitID: AdPolicy.bannerUnitID,
-            requestId: requestId,
-            entryPoint: AdPolicy.bannerPlacement,
-            adapterName: adapterName
-        )
-        params["value"] = doubleValue
-        params["value_micros"] = Int64((doubleValue * 1_000_000).rounded())
-        params["currency"] = currency
-        params["precision"] = precision
-        params["is_revenue_event"] = 0
-        params["result"] = "success"
-        log("banner_ad_paid", params)
-    }
-
     func adConsentFailed(errorCode: Int, stage: String) {
         log("ad_consent_failed", [
             "source": "app",

@@ -13201,9 +13201,6 @@
         }
       }
     },
-    "OK" : {
-
-    },
     "onboarding.activate.message" : {
       "extractionState" : "manual",
       "localizations" : {

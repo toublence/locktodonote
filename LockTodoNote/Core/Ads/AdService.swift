@@ -42,10 +42,7 @@ final class AdService: NSObject, ObservableObject {
 
     /// True only while an App Open Ad is actually presenting on screen (never during a wait).
     @Published private(set) var isAppOpenInProgress = false
-    @Published private(set) var isFullScreenAdPresenting = false {
-        didSet { refreshBannerVisibility() }
-    }
-    @Published private(set) var isBannerEligible = false
+    @Published private(set) var isFullScreenAdPresenting = false
     @Published private(set) var rewardedState: RewardedAdState = .idle
     @Published private(set) var rewardedUIState: RewardedAdUIState = .hidden
     @Published private(set) var adPassGrantNotification: AdPassGrantNotification?
@@ -228,7 +225,7 @@ final class AdService: NSObject, ObservableObject {
             }
         } else if !canWatchRewardedAd {
             // User now holds an active 24h Ad Pass: stop preloading rewarded ads,
-            // while keeping App Open, Interstitial, and Banner eligibility intact.
+            // while keeping App Open and Interstitial eligibility intact.
             discardRewardedAd()
             rewardedRetryTask?.cancel()
             rewardedRetryTask = nil
@@ -238,7 +235,6 @@ final class AdService: NSObject, ObservableObject {
         let eligibilityChanged = newEligible != isEligible
         isEligible = newEligible
         isReady = newEligible && didStartSDK && ConsentInformation.shared.canRequestAds
-        refreshBannerVisibility()
         if eligibilityChanged {
             eligibilityRevision += 1
         }
@@ -252,7 +248,6 @@ final class AdService: NSObject, ObservableObject {
     func setOnboardingActive(_ active: Bool) {
         let wasActive = isOnboardingActive
         isOnboardingActive = active
-        refreshBannerVisibility()
         if wasActive && !active && isEligible && isReady {
             loadAppOpenAdIfNeeded()
             loadInterstitialAdIfNeeded()
@@ -260,16 +255,13 @@ final class AdService: NSObject, ObservableObject {
     }
     func setPaywallActive(_ active: Bool) {
         isPaywallActive = active
-        refreshBannerVisibility()
     }
     func setStoreKitTransactionActive(_ active: Bool) {
         isStoreKitActive = active
-        refreshBannerVisibility()
     }
     func setDeepLinkPending(_ pending: Bool) { isDeepLinkPending = pending }
     func setCaptureOrEditorActive(_ active: Bool) {
         isCaptureOrEditorActive = active
-        refreshBannerVisibility()
     }
     func setPhotoQuickActionActive(_ active: Bool) { isPhotoQuickActionActive = active }
     func setSettingsOrPermissionActive(_ active: Bool) { isSettingsOrPermissionActive = active }
@@ -278,23 +270,6 @@ final class AdService: NSObject, ObservableObject {
         isPhotoPickerActive = active
         if !active {
             lastPhotoPickerEndedAt = Date()
-        }
-        refreshBannerVisibility()
-    }
-
-    private func refreshBannerVisibility() {
-        let visible = isEligible
-            && isReady
-            && !hasAdFreeAccess
-            && !isOnboardingActive
-            && !isPaywallActive
-            && !isStoreKitActive
-            && !isCaptureOrEditorActive
-            && !isPhotoPickerActive
-            && !isGatheringConsent
-            && !isFullScreenAdPresenting
-        if isBannerEligible != visible {
-            isBannerEligible = visible
         }
     }
 
@@ -1606,10 +1581,8 @@ final class AdService: NSObject, ObservableObject {
             return
         }
         isGatheringConsent = true
-        refreshBannerVisibility()
         defer {
             isGatheringConsent = false
-            refreshBannerVisibility()
         }
 
         let parameters = RequestParameters()
@@ -1685,7 +1658,6 @@ final class AdService: NSObject, ObservableObject {
         // Gate strictly on UMP's `canRequestAds`, never on ATT authorization or consentStatus == .obtained.
         guard isEligible, ConsentInformation.shared.canRequestAds else {
             isReady = false
-            refreshBannerVisibility()
             discardAppOpenAd()
             discardInterstitialAd()
             discardRewardedAd()
@@ -1719,7 +1691,6 @@ final class AdService: NSObject, ObservableObject {
         }
 
         isReady = isEligible && ConsentInformation.shared.canRequestAds
-        refreshBannerVisibility()
         if isReady {
             loadAppOpenAdIfNeeded()
             loadInterstitialAdIfNeeded()

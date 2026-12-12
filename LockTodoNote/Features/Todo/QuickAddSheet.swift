@@ -282,6 +282,7 @@ struct TodoEditorSheet: View {
 
     @EnvironmentObject private var cardStore: CardStore
     @EnvironmentObject private var analytics: AnalyticsService
+    @EnvironmentObject private var ads: AdService
     @Environment(\.dismiss) private var dismiss
 
     @State private var text = ""

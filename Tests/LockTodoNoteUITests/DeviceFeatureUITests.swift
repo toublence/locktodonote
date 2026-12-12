@@ -329,7 +329,7 @@ final class DeviceFeatureUITests: XCTestCase {
     private func expectAppOpenImpression(in app: XCUIApplication) {
         let diagnostics = app.staticTexts["qa.ads"]
         wait(diagnostics, "event=app_open_ad_loaded", 60)
-        wait(diagnostics, "rewarded=ready", 30)
+        // Rewarded ads now preload on demand only (paywall/template sheet), never at launch.
         XCUIDevice.shared.press(.home)
         app.activate()
         wait(diagnostics, "event=app_open_ad_impression", 30)

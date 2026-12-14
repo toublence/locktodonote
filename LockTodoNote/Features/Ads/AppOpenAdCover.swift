@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 
 /// Resolves a valid, active, non-transitioning UIViewController across SwiftUI
@@ -173,5 +174,29 @@ final class AppOpenAdCover {
             ?? window.windowScene?.windows.first { !$0.isHidden && $0.windowLevel == .normal }
         restored?.makeKey()
         previousKeyWindow = nil
+    }
+}
+
+/// Seamless native-style cover shown ONLY during the brief bounded App Open Ad load
+/// window (`<= 2.5s` on 2nd+ cold launch, `<= 2.0s` on eligible >=30s foreground returns).
+/// Matches `UILaunchScreen` (`LaunchBackground` + `LaunchIcon`) so content never becomes
+/// tappable right before a full-screen App Open Ad presents.
+struct AppOpenLoadingCoverView: View {
+    var body: some View {
+        ZStack {
+            Color("LaunchBackground")
+                .ignoresSafeArea()
+            VStack(spacing: 16) {
+                Image("LaunchIcon")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 80, height: 80)
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                ProgressView()
+                    .controlSize(.regular)
+            }
+        }
+        .contentShape(Rectangle())
+        .accessibilityIdentifier("ads.appOpenLoadingCover")
     }
 }

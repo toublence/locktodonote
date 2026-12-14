@@ -39,9 +39,7 @@ struct TemplatePickerView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .onAppear {
-            if !purchases.hasProFeatures {
-                ads.preloadRewardedAdIfNeeded()
-            }
+            ads.preloadInterstitialForHighIntentIfNeeded(forceImminentTrigger: true)
         }
         .sheet(item: $infoTemplate, onDismiss: {
             if let draft = pendingPaywallDraft {
@@ -424,7 +422,7 @@ struct ProTemplateInfoSheet: View {
             environment.isProInfoPresented = true
             analytics.proInfoSheetViewed(template.rawValue)
             if purchases.canWatchRewardedAd(for: template) {
-                ads.preloadRewardedAdIfNeeded()
+                ads.preloadRewardedAdIfNeeded(screenToken: screenToken)
             }
         }
         .onDisappear {

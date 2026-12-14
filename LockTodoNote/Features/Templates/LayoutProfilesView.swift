@@ -86,6 +86,9 @@ struct LayoutProfilesView: View {
         }
         .disabled(isApplying || purchases.isPurchasing)
         .navigationTitle(bilingualString(korean: "저장한 잠금화면 구성", english: "Saved layouts"))
+        .onAppear {
+            ads.preloadInterstitialForHighIntentIfNeeded(forceImminentTrigger: true)
+        }
         .alert(bilingualString(korean: "구성 이름", english: "Layout name"), isPresented: $showsNamePrompt) {
             TextField(bilingualString(korean: "업무 또는 개인", english: "Work or personal"), text: $name)
             Button(appString(localized: "common.save", defaultValue: "Save")) { save() }

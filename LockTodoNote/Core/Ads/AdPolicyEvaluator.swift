@@ -33,6 +33,7 @@ struct AppOpenAdPolicyInput: Equatable, Sendable {
     var daysSinceInstall: Int
     var isOnboardingActive: Bool
     var hasFirstLockScreenActivated: Bool
+    var launchCount: Int = 1
     var enteredBackgroundAt: Date?
     var lastFullScreenAdDismissedAt: Date?
     var todayImpressionCount: Int
@@ -73,15 +74,18 @@ enum AppOpenAdPolicyEvaluator {
                 return .skip(reason: "ad_dismiss_return")
             }
             if sinceDismiss < AdPolicy.fullScreenAdCooldown {
-                return .skip(reason: "cooldown_3m")
+                return .skip(reason: "cooldown_90s")
             }
         }
-        guard let backgroundedAt = input.enteredBackgroundAt else {
-            return .skip(reason: "cold_launch_no_wait")
-        }
-        let dwell = input.now.timeIntervalSince(backgroundedAt)
-        guard dwell >= AdPolicy.appOpenMinBackgroundDwell else {
-            return .skip(reason: "short_background_dwell")
+        if let backgroundedAt = input.enteredBackgroundAt {
+            let dwell = input.now.timeIntervalSince(backgroundedAt)
+            guard dwell >= AdPolicy.appOpenMinBackgroundDwell else {
+                return .skip(reason: "short_background_dwell")
+            }
+        } else {
+            guard input.launchCount >= AdPolicy.appOpenMinLaunchCountForColdLaunch else {
+                return .skip(reason: "cold_launch_first_session")
+            }
         }
         guard !input.isContentAlreadyInteractive else {
             return .skip(reason: "content_already_visible")
@@ -149,7 +153,7 @@ enum InterstitialAdPolicyEvaluator {
         if let lastDismissed = input.lastFullScreenAdDismissedAt {
             let sinceDismiss = input.now.timeIntervalSince(lastDismissed)
             if sinceDismiss < AdPolicy.fullScreenAdCooldown {
-                return .skip(reason: "cooldown_3m")
+                return .skip(reason: "cooldown_90s")
             }
         }
         guard input.hasUsablePreloadedAd else {
@@ -159,8 +163,62 @@ enum InterstitialAdPolicyEvaluator {
     }
 }
 
+/// Pure, deterministic evaluator for high-intent Interstitial Ad preloading.
+/// Prevents cold-launch / passive-browsing preloads that expire unused and depress Show Rate.
+struct InterstitialPreloadPolicyInput: Equatable, Sendable {
+    var isAdsEnabled: Bool
+    var isEntitlementResolved: Bool
+    var hasAdFreeAccess: Bool
+    var isOnboardingActive: Bool
+    var hasCompletedFirstProtectedAction: Bool
+    var contentSaveCountAfterFirstAction: Int
+    /// True when the user enters a surface whose next action triggers an interstitial
+    /// immediately (e.g. template picker or layout profiles), regardless of save count.
+    var isImminentTriggerSurface: Bool
+    var lastFullScreenAdDismissedAt: Date?
+    var now: Date
+}
+
+enum InterstitialPreloadDecision: Equatable, Sendable {
+    case preload
+    case skip(reason: String)
+}
+
+enum InterstitialPreloadPolicyEvaluator {
+    static func evaluate(_ input: InterstitialPreloadPolicyInput) -> InterstitialPreloadDecision {
+        guard input.isAdsEnabled else {
+            return .skip(reason: "ads_disabled")
+        }
+        guard input.isEntitlementResolved else {
+            return .skip(reason: "entitlement_unresolved")
+        }
+        guard !input.hasAdFreeAccess else {
+            return .skip(reason: "ad_free_entitlement")
+        }
+        guard !input.isOnboardingActive else {
+            return .skip(reason: "onboarding_active")
+        }
+        guard input.hasCompletedFirstProtectedAction else {
+            return .skip(reason: "first_action_not_completed")
+        }
+        if !input.isImminentTriggerSurface {
+            let nextSaveCount = input.contentSaveCountAfterFirstAction + 1
+            guard nextSaveCount % AdPolicy.interstitialSaveInterval == 0 else {
+                return .skip(reason: "next_save_not_eligible")
+            }
+        }
+        if let lastDismissed = input.lastFullScreenAdDismissedAt {
+            let remainingCooldown = AdPolicy.fullScreenAdCooldown - input.now.timeIntervalSince(lastDismissed)
+            if remainingCooldown > AdPolicy.interstitialPreloadCooldownLeadWindow {
+                return .skip(reason: "cooldown_active")
+            }
+        }
+        return .preload
+    }
+}
+
 /// Persists daily App Open Ad impression counters, interstitial cadence counters,
-/// and the 3-minute cross-format full-screen ad cooldown across app launches.
+/// app launch counts, and the 90-second cross-format full-screen ad cooldown across launches.
 struct AdFrequencyStore: Sendable {
     private enum Keys {
         static let lastFullScreenDismissedAt = "locktodonote.ads.last_fullscreen_dismissed_at.v1"
@@ -168,6 +226,7 @@ struct AdFrequencyStore: Sendable {
         static let appOpenDailyCount = "locktodonote.ads.app_open_daily_count.v1"
         static let firstActionProtectedDone = "locktodonote.ads.first_action_protected_done.v1"
         static let interstitialSaveCount = "locktodonote.ads.interstitial_save_count.v1"
+        static let appLaunchCount = "locktodonote.ads.app_launch_count.v1"
     }
 
     private let store: AppGroupStore
@@ -224,6 +283,23 @@ struct AdFrequencyStore: Sendable {
         guard let defaults = store.defaults else { return 0 }
         let next = max(0, defaults.integer(forKey: Keys.interstitialSaveCount)) + 1
         defaults.set(next, forKey: Keys.interstitialSaveCount)
+        return next
+    }
+
+    var appLaunchCount: Int {
+        max(0, store.defaults?.integer(forKey: Keys.appLaunchCount) ?? 0)
+    }
+
+    /// Records a cold launch. Existing installs updating from earlier versions
+    /// (already having `installDate`) start at baseline 1 so their first launch
+    /// after update is recognized as a returning launch (count 2).
+    @discardableResult
+    func recordAppLaunch(hasExistingInstall: Bool = false) -> Int {
+        guard let defaults = store.defaults else { return 1 }
+        let stored = max(0, defaults.integer(forKey: Keys.appLaunchCount))
+        let baseline = (stored == 0 && hasExistingInstall) ? 1 : stored
+        let next = baseline + 1
+        defaults.set(next, forKey: Keys.appLaunchCount)
         return next
     }
 }

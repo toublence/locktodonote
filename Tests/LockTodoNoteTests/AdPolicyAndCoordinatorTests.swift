@@ -16,8 +16,9 @@ struct AppOpenAdPolicyEvaluatorTests {
             daysSinceInstall: 0,
             isOnboardingActive: false,
             hasFirstLockScreenActivated: false,
-            enteredBackgroundAt: now.addingTimeInterval(-90),
-            lastFullScreenAdDismissedAt: now.addingTimeInterval(-4 * 60),
+            launchCount: 2,
+            enteredBackgroundAt: now.addingTimeInterval(-45),
+            lastFullScreenAdDismissedAt: now.addingTimeInterval(-120),
             todayImpressionCount: 1,
             hasUsablePreloadedAd: true,
             isContentAlreadyInteractive: false,
@@ -53,22 +54,39 @@ struct AppOpenAdPolicyEvaluatorTests {
         #expect(AppOpenAdPolicyEvaluator.evaluate(ctx) == .show)
     }
 
-    @Test func blocksShortBackgroundDwellUnderSixtySeconds() {
+    @Test func blocksShortBackgroundDwellUnderThirtySeconds() {
         var ctx = eligibleContext()
-        ctx.enteredBackgroundAt = ctx.now.addingTimeInterval(-59)
+        ctx.enteredBackgroundAt = ctx.now.addingTimeInterval(-29)
         #expect(AppOpenAdPolicyEvaluator.evaluate(ctx) == .skip(reason: "short_background_dwell"))
 
-        ctx.enteredBackgroundAt = ctx.now.addingTimeInterval(-60)
+        ctx.enteredBackgroundAt = ctx.now.addingTimeInterval(-30)
         #expect(AppOpenAdPolicyEvaluator.evaluate(ctx) == .show)
     }
 
-    @Test func enforcesThreeMinuteCrossFormatCooldown() {
+    @Test func protectsFirstColdLaunchAndAllowsReturningColdLaunch() {
+        var ctx = eligibleContext()
+        ctx.enteredBackgroundAt = nil
+        ctx.launchCount = 1
+        #expect(AppOpenAdPolicyEvaluator.evaluate(ctx) == .skip(reason: "cold_launch_first_session"))
+
+        ctx.launchCount = 2
+        #expect(AppOpenAdPolicyEvaluator.evaluate(ctx) == .show)
+
+        ctx.hasUsablePreloadedAd = false
+        #expect(AppOpenAdPolicyEvaluator.evaluate(ctx) == .skip(reason: "ad_not_ready"))
+
+        ctx.hasUsablePreloadedAd = true
+        ctx.isContentAlreadyInteractive = true
+        #expect(AppOpenAdPolicyEvaluator.evaluate(ctx) == .skip(reason: "content_already_visible"))
+    }
+
+    @Test func enforcesNinetySecondCrossFormatCooldown() {
         let now = Date(timeIntervalSince1970: 1_800_500_000)
         var ctx = eligibleContext(now: now)
-        ctx.lastFullScreenAdDismissedAt = now.addingTimeInterval(-179)
-        #expect(AppOpenAdPolicyEvaluator.evaluate(ctx) == .skip(reason: "cooldown_3m"))
+        ctx.lastFullScreenAdDismissedAt = now.addingTimeInterval(-89)
+        #expect(AppOpenAdPolicyEvaluator.evaluate(ctx) == .skip(reason: "cooldown_90s"))
 
-        ctx.lastFullScreenAdDismissedAt = now.addingTimeInterval(-180)
+        ctx.lastFullScreenAdDismissedAt = now.addingTimeInterval(-90)
         #expect(AppOpenAdPolicyEvaluator.evaluate(ctx) == .show)
     }
 
@@ -124,12 +142,16 @@ struct AppOpenAdPolicyEvaluatorTests {
         #expect(AdPolicy.consentRetryDelay(forFailureCount: 10) == 300)
     }
 
-    @Test func adPolicyDefinesFullScreenFormatsWithProductionAndTestIDs() {
+    @Test func adPolicyDefinesAllFourFormatsWithProductionAndTestIDs() {
+        #expect(AdPolicy.productionBannerUnitID == "ca-app-pub-6169297934919363/8606002846")
+        #expect(AdPolicy.testBannerUnitID == "ca-app-pub-3940256099942544/2435281174")
         #expect(AdPolicy.productionInterstitialUnitID == "ca-app-pub-6169297934919363/2039180755")
         #expect(AdPolicy.testInterstitialUnitID == "ca-app-pub-3940256099942544/4411468910")
         #expect(AdPolicy.productionAppOpenUnitID == "ca-app-pub-6169297934919363/1667809967")
-        #expect(AdPolicy.appOpenMinBackgroundDwell == 60)
-        #expect(AdPolicy.fullScreenAdCooldown == 180)
+        #expect(AdPolicy.appOpenMinBackgroundDwell == 30)
+        #expect(AdPolicy.appOpenMinLaunchCountForColdLaunch == 2)
+        #expect(AdPolicy.fullScreenAdCooldown == 90)
+        #expect(AdPolicy.interstitialSaveInterval == 2)
         #expect(AdPolicy.appOpenMaxDailyImpressions == 6)
     }
 
@@ -147,13 +169,28 @@ struct AppOpenAdPolicyEvaluatorTests {
         let day2 = day1.addingTimeInterval(24 * 3600 + 3600)
         #expect(store.appOpenImpressionCount(on: day2) == 0)
     }
+
+    @Test func frequencyStoreTracksLaunchCountsForFreshAndUpgradingInstalls() {
+        let freshSuite = "test.adlaunch.fresh.\(UUID().uuidString)"
+        defer { UserDefaults(suiteName: freshSuite)?.removePersistentDomain(forName: freshSuite) }
+        let freshStore = AdFrequencyStore(store: AppGroupStore(suiteName: freshSuite))
+        #expect(freshStore.recordAppLaunch(hasExistingInstall: false) == 1)
+        #expect(freshStore.recordAppLaunch(hasExistingInstall: false) == 2)
+        #expect(freshStore.appLaunchCount == 2)
+
+        let upgradeSuite = "test.adlaunch.upgrade.\(UUID().uuidString)"
+        defer { UserDefaults(suiteName: upgradeSuite)?.removePersistentDomain(forName: upgradeSuite) }
+        let upgradeStore = AdFrequencyStore(store: AppGroupStore(suiteName: upgradeSuite))
+        #expect(upgradeStore.recordAppLaunch(hasExistingInstall: true) == 2)
+        #expect(upgradeStore.recordAppLaunch(hasExistingInstall: true) == 3)
+    }
 }
 
 @Suite("Interstitial Ad policy evaluator")
 struct InterstitialAdPolicyEvaluatorTests {
     private func eligibleContext(
         trigger: InterstitialTrigger = .templateApplied,
-        saveCount: Int = 3,
+        saveCount: Int = 2,
         now: Date = Date(timeIntervalSince1970: 1_800_500_000)
     ) -> InterstitialAdPolicyInput {
         InterstitialAdPolicyInput(
@@ -164,7 +201,7 @@ struct InterstitialAdPolicyEvaluatorTests {
             hasCompletedFirstProtectedAction: true,
             trigger: trigger,
             contentSaveCountAfterFirstAction: saveCount,
-            lastFullScreenAdDismissedAt: now.addingTimeInterval(-4 * 60),
+            lastFullScreenAdDismissedAt: now.addingTimeInterval(-120),
             hasUsablePreloadedAd: true,
             activeProtectionReason: nil,
             now: now
@@ -182,21 +219,20 @@ struct InterstitialAdPolicyEvaluatorTests {
         #expect(InterstitialAdPolicyEvaluator.evaluate(eligibleContext(trigger: .layoutProfileApplied)) == .show)
     }
 
-    @Test func showsEveryThirdContentSave() {
+    @Test func showsEverySecondContentSave() {
         #expect(InterstitialAdPolicyEvaluator.evaluate(eligibleContext(trigger: .contentSaved, saveCount: 1)) == .skip(reason: "save_interval_not_reached"))
-        #expect(InterstitialAdPolicyEvaluator.evaluate(eligibleContext(trigger: .contentSaved, saveCount: 2)) == .skip(reason: "save_interval_not_reached"))
-        #expect(InterstitialAdPolicyEvaluator.evaluate(eligibleContext(trigger: .contentSaved, saveCount: 3)) == .show)
-        #expect(InterstitialAdPolicyEvaluator.evaluate(eligibleContext(trigger: .contentSaved, saveCount: 4)) == .skip(reason: "save_interval_not_reached"))
-        #expect(InterstitialAdPolicyEvaluator.evaluate(eligibleContext(trigger: .contentSaved, saveCount: 6)) == .show)
+        #expect(InterstitialAdPolicyEvaluator.evaluate(eligibleContext(trigger: .contentSaved, saveCount: 2)) == .show)
+        #expect(InterstitialAdPolicyEvaluator.evaluate(eligibleContext(trigger: .contentSaved, saveCount: 3)) == .skip(reason: "save_interval_not_reached"))
+        #expect(InterstitialAdPolicyEvaluator.evaluate(eligibleContext(trigger: .contentSaved, saveCount: 4)) == .show)
     }
 
-    @Test func enforcesSharedThreeMinuteCooldownAndPreloadedOnlyRule() {
+    @Test func enforcesSharedNinetySecondCooldownAndPreloadedOnlyRule() {
         let now = Date(timeIntervalSince1970: 1_800_500_000)
         var ctx = eligibleContext(now: now)
-        ctx.lastFullScreenAdDismissedAt = now.addingTimeInterval(-179)
-        #expect(InterstitialAdPolicyEvaluator.evaluate(ctx) == .skip(reason: "cooldown_3m"))
+        ctx.lastFullScreenAdDismissedAt = now.addingTimeInterval(-89)
+        #expect(InterstitialAdPolicyEvaluator.evaluate(ctx) == .skip(reason: "cooldown_90s"))
 
-        ctx.lastFullScreenAdDismissedAt = now.addingTimeInterval(-180)
+        ctx.lastFullScreenAdDismissedAt = now.addingTimeInterval(-90)
         ctx.hasUsablePreloadedAd = false
         #expect(InterstitialAdPolicyEvaluator.evaluate(ctx) == .skip(reason: "ad_not_ready"))
     }
@@ -223,6 +259,63 @@ struct InterstitialAdPolicyEvaluatorTests {
         #expect(store.incrementContentSaveCount() == 2)
         #expect(store.incrementContentSaveCount() == 3)
         #expect(store.contentSaveCountAfterFirstAction == 3)
+    }
+}
+
+@Suite("Interstitial Ad high-intent preload policy evaluator")
+struct InterstitialPreloadPolicyEvaluatorTests {
+    private func eligibleContext(
+        saveCount: Int = 1,
+        isImminentTriggerSurface: Bool = false,
+        now: Date = Date(timeIntervalSince1970: 1_800_500_000)
+    ) -> InterstitialPreloadPolicyInput {
+        InterstitialPreloadPolicyInput(
+            isAdsEnabled: true,
+            isEntitlementResolved: true,
+            hasAdFreeAccess: false,
+            isOnboardingActive: false,
+            hasCompletedFirstProtectedAction: true,
+            contentSaveCountAfterFirstAction: saveCount,
+            isImminentTriggerSurface: isImminentTriggerSurface,
+            lastFullScreenAdDismissedAt: now.addingTimeInterval(-120),
+            now: now
+        )
+    }
+
+    @Test func blocksPreloadBeforeFirstProtectedAction() {
+        var ctx = eligibleContext(isImminentTriggerSurface: true)
+        ctx.hasCompletedFirstProtectedAction = false
+        #expect(InterstitialPreloadPolicyEvaluator.evaluate(ctx) == .skip(reason: "first_action_not_completed"))
+    }
+
+    @Test func preloadsOnlyImmediatelyBeforeEligibleSaveOrOnImminentSurface() {
+        #expect(InterstitialPreloadPolicyEvaluator.evaluate(eligibleContext(saveCount: 0)) == .skip(reason: "next_save_not_eligible"))
+        #expect(InterstitialPreloadPolicyEvaluator.evaluate(eligibleContext(saveCount: 1)) == .preload)
+        #expect(InterstitialPreloadPolicyEvaluator.evaluate(eligibleContext(saveCount: 2)) == .skip(reason: "next_save_not_eligible"))
+        #expect(InterstitialPreloadPolicyEvaluator.evaluate(eligibleContext(saveCount: 3)) == .preload)
+        #expect(InterstitialPreloadPolicyEvaluator.evaluate(eligibleContext(saveCount: 0, isImminentTriggerSurface: true)) == .preload)
+    }
+
+    @Test func suppressesPreloadDuringCooldownUntilLeadWindow() {
+        let now = Date(timeIntervalSince1970: 1_800_500_000)
+        var ctx = eligibleContext(saveCount: 1, now: now)
+        // 74s elapsed -> 16s remaining (> 15s lead window): skip to avoid wasted requests.
+        ctx.lastFullScreenAdDismissedAt = now.addingTimeInterval(-74)
+        #expect(InterstitialPreloadPolicyEvaluator.evaluate(ctx) == .skip(reason: "cooldown_active"))
+
+        // 75s elapsed -> 15s remaining (within lead window): allow preload so ad is ready on time.
+        ctx.lastFullScreenAdDismissedAt = now.addingTimeInterval(-75)
+        #expect(InterstitialPreloadPolicyEvaluator.evaluate(ctx) == .preload)
+    }
+
+    @Test func blocksAdFreeAndOnboardingPreloads() {
+        var ctx = eligibleContext()
+        ctx.hasAdFreeAccess = true
+        #expect(InterstitialPreloadPolicyEvaluator.evaluate(ctx) == .skip(reason: "ad_free_entitlement"))
+
+        ctx = eligibleContext()
+        ctx.isOnboardingActive = true
+        #expect(InterstitialPreloadPolicyEvaluator.evaluate(ctx) == .skip(reason: "onboarding_active"))
     }
 }
 
@@ -354,7 +447,7 @@ struct MonetizationAnalyticsContractTests {
         service.appOpenAdImpression(requestId: "ao1", dailyCount: 1, adapterName: "GADMAdapterGoogle")
         service.appOpenAdPaid(requestId: "ao1", value: 0.005, currency: "USD", precision: 2, adapterName: "GADMAdapterGoogle")
         service.appOpenAdDismissed(requestId: "ao1", impressionRecorded: true)
-        service.appOpenAdSkipped(reason: "cooldown_3m")
+        service.appOpenAdSkipped(reason: "cooldown_90s")
 
         service.interstitialAdRequest(requestId: "in1", consentState: 3)
         service.interstitialAdLoaded(requestId: "in1", loadDurationMs: 280, adapterName: "GADMAdapterGoogle", consentState: 3)
@@ -366,6 +459,10 @@ struct MonetizationAnalyticsContractTests {
         service.interstitialAdDismissed(entryPoint: "template_applied", requestId: "in1", impressionRecorded: true)
         service.interstitialAdSkipped(entryPoint: "content_saved", reason: "save_interval_not_reached")
 
+        service.bannerAdLoaded(requestId: "bn1", adapterName: "GADMAdapterGoogle")
+        service.bannerAdLoadFailed(requestId: "bn2", errorCode: 1, errorDomain: "com.google.admob", reason: "no_fill")
+        service.bannerAdImpression(requestId: "bn1", adapterName: "GADMAdapterGoogle")
+        service.bannerAdPaid(requestId: "bn1", value: 0.001, currency: "USD", precision: 2, adapterName: "GADMAdapterGoogle")
 
         service.adConsentFailed(errorCode: 4, stage: "request_consent_info_update")
 
@@ -388,6 +485,7 @@ struct MonetizationAnalyticsContractTests {
             "interstitial_ad_request", "interstitial_ad_loaded", "interstitial_ad_load_failed",
             "interstitial_ad_show_attempt", "interstitial_ad_show_failed", "interstitial_ad_impression",
             "interstitial_ad_paid", "interstitial_ad_dismissed", "interstitial_ad_skipped",
+            "banner_ad_loaded", "banner_ad_load_failed", "banner_ad_impression", "banner_ad_paid",
             "ad_consent_failed",
             "first_lock_screen_activated", "photo_quick_action_used",
             "trial_started", "trial_converted",

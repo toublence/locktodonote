@@ -19,12 +19,12 @@ struct AdPassGrantNotification: Identifiable, Equatable {
     let restoredPreferences: Bool
 }
 
-/// Unified Full-Screen Ad Coordinator for LockTodoNote.
+/// Unified Ad Coordinator for LockTodoNote.
 ///
-/// Owns both allowed ad formats — Rewarded Ad (24h Pro Ad Pass) and retention-safe
-/// App Open Ad — under a single mutual-exclusion coordinator so the two formats
-/// can never collide, overlap, or interfere with SwiftUI sheets, quick capture,
-/// photo picking, deep links, or StoreKit purchases.
+/// Owns all four AdMob formats — Anchored Adaptive Banner, High-Intent Interstitial,
+/// Retention-Safe App Open, and On-Demand Rewarded Ad (24h per-template Ad Pass) —
+/// under a single coordinator so formats never collide, overlap, or waste ad requests
+/// on cold launches or passive sessions.
 @MainActor
 final class AdService: NSObject, ObservableObject {
     #if DEBUG
@@ -40,9 +40,17 @@ final class AdService: NSObject, ObservableObject {
     @Published private(set) var requiresPrivacyOptions = false
     @Published private(set) var eligibilityRevision = 0
 
-    /// True only while an App Open Ad is actually presenting on screen (never during a wait).
+    /// True only while an App Open Ad is actually presenting on screen.
     @Published private(set) var isAppOpenInProgress = false
-    @Published private(set) var isFullScreenAdPresenting = false
+    /// True only during a bounded App Open load window (2nd+ cold launch or eligible >=30s return).
+    @Published private(set) var isAppOpenLoadingCoverVisible = false
+    @Published private(set) var isFullScreenAdPresenting = false {
+        didSet { refreshBannerVisibility() }
+    }
+    /// True when the Anchored Adaptive Banner is allowed to mount (free users after onboarding & consent).
+    @Published private(set) var isBannerEligible = false
+    /// True when the mounted banner should collapse visually without tearing down & reloading `BannerView`.
+    @Published private(set) var isBannerVisuallySuppressed = false
     @Published private(set) var rewardedState: RewardedAdState = .idle
     @Published private(set) var rewardedUIState: RewardedAdUIState = .hidden
     @Published private(set) var adPassGrantNotification: AdPassGrantNotification?
@@ -72,6 +80,9 @@ final class AdService: NSObject, ObservableObject {
 
     private var didUpdateConsent = false
     private var didStartSDK = false
+    private var didCompleteSDKStart = false
+    private var isConsentFormPresenting = false
+    nonisolated(unsafe) private var sdkStartFallbackTask: Task<Void, Never>?
     private var consentFailureCount = 0
     private var nextConsentRetryAt: Date?
 
@@ -88,9 +99,31 @@ final class AdService: NSObject, ObservableObject {
     private var presentedInterstitialRecordedImpression = false
     private var isLoadingInterstitialAd = false
     private var interstitialLoadFailures = 0
+    private var pendingInterstitialHighIntentPreload = false
+    private var pendingInterstitialPreloadWasImminent = false
+    private var lastInterstitialPreloadWasImminent = false
     nonisolated(unsafe) private var interstitialRetryTask: Task<Void, Never>?
 
     // MARK: - App Open Ad state
+
+    private enum PendingAppOpenWait: Equatable {
+        case coldLaunch
+        case warmReturn(backgroundedAt: Date)
+
+        var backgroundedAt: Date? {
+            switch self {
+            case .coldLaunch: nil
+            case .warmReturn(let date): date
+            }
+        }
+
+        var timeoutReason: String {
+            switch self {
+            case .coldLaunch: "cold_launch_timeout"
+            case .warmReturn: "ad_not_ready"
+            }
+        }
+    }
 
     private var appOpenAd: AppOpenAd?
     private var appOpenLoadedAt: Date?
@@ -103,6 +136,9 @@ final class AdService: NSObject, ObservableObject {
     private var isLoadingAppOpenAd = false
     private var appOpenLoadFailures = 0
     nonisolated(unsafe) private var appOpenRetryTask: Task<Void, Never>?
+    nonisolated(unsafe) private var appOpenWaitTimeoutTask: Task<Void, Never>?
+    private var pendingAppOpenWait: PendingAppOpenWait?
+    private let currentLaunchCount: Int
     private var enteredBackgroundAt: Date?
     private var pendingForegroundAppOpenCheck = false
     private var isContentAlreadyInteractive = false
@@ -151,6 +187,9 @@ final class AdService: NSObject, ObservableObject {
     nonisolated(unsafe) private var deferredPreloadTask: Task<Void, Never>?
     private var deferredPreloadAttempts = 0
     private var inFlightRewardedRequestId: String?
+    /// Tracks screens currently displaying a Rewarded Ad CTA button so background
+    /// preload retries stop immediately once the user leaves those screens.
+    private var activeRewardedSurfaceTokens: Set<UUID> = []
 
     // MARK: - Protected flow flags (App Open Ad suppression)
 
@@ -178,6 +217,8 @@ final class AdService: NSObject, ObservableObject {
         self.hasAdFreeAccess = cachedHasAdFreeAccess
         self.canWatchRewardedAd = cachedCanWatchRewardedAd
         self.lastFullScreenAdDismissedAt = frequencyStore.lastFullScreenDismissedAt()
+        let hasExistingInstall = store.defaults?.string(forKey: FlutterPreferenceKeys.installDate) != nil
+        self.currentLaunchCount = frequencyStore.recordAppLaunch(hasExistingInstall: hasExistingInstall)
         super.init()
 
         requiresPrivacyOptions = ConsentInformation.shared.privacyOptionsRequirementStatus == .required
@@ -192,11 +233,37 @@ final class AdService: NSObject, ObservableObject {
 
     deinit {
         NotificationCenter.default.removeObserver(self)
+        sdkStartFallbackTask?.cancel()
         appOpenRetryTask?.cancel()
+        appOpenWaitTimeoutTask?.cancel()
         interstitialRetryTask?.cancel()
         rewardedTimeoutTask?.cancel()
         rewardedRetryTask?.cancel()
         deferredPreloadTask?.cancel()
+    }
+
+    /// Evaluates whether this returning cold launch (launch #2+) should show the brief
+    /// native launch cover while fetching an App Open Ad (capped at `appOpenColdLaunchTimeout`).
+    /// Launch #1 (fresh install / onboarding) is always protected with zero App Open requests.
+    func prepareColdLaunchIfEligible() {
+        #if DEBUG
+        if AdPolicy.bypassAppOpenThrottleForQA { return }
+        #endif
+        let now = Date()
+        guard AdPolicy.isEnabled,
+              !hasAdFreeAccess,
+              !isOnboardingActive,
+              !isDeepLinkPending,
+              currentLaunchCount >= AdPolicy.appOpenMinLaunchCountForColdLaunch,
+              ConsentInformation.shared.canRequestAds,
+              frequencyStore.appOpenImpressionCount(on: now) < AdPolicy.appOpenMaxDailyImpressions else {
+            return
+        }
+        if let lastDismissed = effectiveLastFullScreenDismissedAt,
+           now.timeIntervalSince(lastDismissed) < AdPolicy.fullScreenAdCooldown {
+            return
+        }
+        startAppOpenWait(.coldLaunch, timeout: AdPolicy.appOpenColdLaunchTimeout)
     }
 
     // MARK: - Entitlement & protection updates
@@ -211,65 +278,154 @@ final class AdService: NSObject, ObservableObject {
         self.entitlementResolved = resolved
 
         if hasAdFreeAccess {
+            cancelAppOpenWait(skipReason: nil, markInteractive: true)
             discardAppOpenAd()
             discardInterstitialAd()
             discardRewardedAd()
+            pendingInterstitialHighIntentPreload = false
+            pendingInterstitialPreloadWasImminent = false
+            activeRewardedSurfaceTokens.removeAll()
             appOpenRetryTask?.cancel()
             appOpenRetryTask = nil
             interstitialRetryTask?.cancel()
             interstitialRetryTask = nil
             rewardedRetryTask?.cancel()
             rewardedRetryTask = nil
+            deferredPreloadTask?.cancel()
+            deferredPreloadTask = nil
             if activeWatchRequest != nil {
                 cancelRewardedAd(reason: "became_ad_free")
             }
         } else if !canWatchRewardedAd {
-            // User now holds an active 24h Ad Pass: stop preloading rewarded ads,
-            // while keeping App Open and Interstitial eligibility intact.
+            // User now holds an active legacy global 24h Ad Pass: stop preloading rewarded ads,
+            // while keeping App Open, Interstitial, and Banner eligibility intact.
             discardRewardedAd()
+            activeRewardedSurfaceTokens.removeAll()
             rewardedRetryTask?.cancel()
             rewardedRetryTask = nil
+            deferredPreloadTask?.cancel()
+            deferredPreloadTask = nil
         }
 
         let newEligible = AdPolicy.isEnabled && entitlementResolved && !hasAdFreeAccess
         let eligibilityChanged = newEligible != isEligible
         isEligible = newEligible
-        isReady = newEligible && didStartSDK && ConsentInformation.shared.canRequestAds
+        isReady = newEligible && didCompleteSDKStart && ConsentInformation.shared.canRequestAds
+        refreshBannerVisibility()
         if eligibilityChanged {
             eligibilityRevision += 1
         }
 
-        if isEligible, isReady {
-            loadAppOpenAdIfNeeded()
-            loadInterstitialAdIfNeeded()
+        if isEligible {
+            if pendingAppOpenWait == .coldLaunch {
+                if isReady {
+                    loadAppOpenAdIfNeeded()
+                } else {
+                    Task { await prepareIfNeeded() }
+                }
+            }
+            #if DEBUG
+            if isReady && AdPolicy.bypassAppOpenThrottleForQA {
+                loadAppOpenAdIfNeeded()
+            }
+            #endif
         }
     }
 
     func setOnboardingActive(_ active: Bool) {
-        let wasActive = isOnboardingActive
         isOnboardingActive = active
-        if wasActive && !active && isEligible && isReady {
-            loadAppOpenAdIfNeeded()
-            loadInterstitialAdIfNeeded()
+        if active {
+            cancelAppOpenWait(skipReason: "onboarding_active", markInteractive: true)
         }
+        refreshBannerVisibility()
     }
     func setPaywallActive(_ active: Bool) {
         isPaywallActive = active
+        if active { cancelAppOpenWait(skipReason: "paywall_active", markInteractive: true) }
+        refreshBannerVisibility()
     }
     func setStoreKitTransactionActive(_ active: Bool) {
         isStoreKitActive = active
+        if active { cancelAppOpenWait(skipReason: "storekit_active", markInteractive: true) }
+        refreshBannerVisibility()
     }
-    func setDeepLinkPending(_ pending: Bool) { isDeepLinkPending = pending }
+    func setDeepLinkPending(_ pending: Bool) {
+        isDeepLinkPending = pending
+        if pending { cancelAppOpenWait(skipReason: "deep_link_protected", markInteractive: true) }
+    }
     func setCaptureOrEditorActive(_ active: Bool) {
         isCaptureOrEditorActive = active
+        if active { cancelAppOpenWait(skipReason: "capture_active", markInteractive: true) }
+        refreshBannerVisibility()
     }
-    func setPhotoQuickActionActive(_ active: Bool) { isPhotoQuickActionActive = active }
-    func setSettingsOrPermissionActive(_ active: Bool) { isSettingsOrPermissionActive = active }
+    func setPhotoQuickActionActive(_ active: Bool) {
+        isPhotoQuickActionActive = active
+        if active { cancelAppOpenWait(skipReason: "photo_quick_action_active", markInteractive: true) }
+    }
+    func setSettingsOrPermissionActive(_ active: Bool) {
+        isSettingsOrPermissionActive = active
+        if active { cancelAppOpenWait(skipReason: "settings_or_permission_active", markInteractive: true) }
+        refreshBannerVisibility()
+    }
 
     func setPhotoPickerActive(_ active: Bool) {
         isPhotoPickerActive = active
-        if !active {
+        if active {
+            cancelAppOpenWait(skipReason: "photo_picker_active", markInteractive: true)
+        } else {
             lastPhotoPickerEndedAt = Date()
+        }
+        refreshBannerVisibility()
+    }
+
+    private func refreshBannerVisibility() {
+        let mountable = isEligible
+            && isReady
+            && !hasAdFreeAccess
+            && !isOnboardingActive
+            && !isConsentFormPresenting
+        if isBannerEligible != mountable {
+            isBannerEligible = mountable
+        }
+        let suppressed = isCaptureOrEditorActive
+            || isAppOpenLoadingCoverVisible
+            || isFullScreenAdPresenting
+            || isPaywallActive
+            || isStoreKitActive
+            || isPhotoPickerActive
+        if isBannerVisuallySuppressed != suppressed {
+            isBannerVisuallySuppressed = suppressed
+        }
+    }
+
+    private func startAppOpenWait(_ mode: PendingAppOpenWait, timeout: TimeInterval) {
+        pendingAppOpenWait = mode
+        isAppOpenLoadingCoverVisible = true
+        isContentAlreadyInteractive = false
+        refreshBannerVisibility()
+        appOpenWaitTimeoutTask?.cancel()
+        appOpenWaitTimeoutTask = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(timeout)) } catch { return }
+            guard !Task.isCancelled, let self, let current = self.pendingAppOpenWait, current == mode else { return }
+            self.cancelAppOpenWait(skipReason: current.timeoutReason, markInteractive: true)
+        }
+    }
+
+    private func cancelAppOpenWait(skipReason: String?, markInteractive: Bool) {
+        let hadWait = pendingAppOpenWait != nil || isAppOpenLoadingCoverVisible
+        pendingAppOpenWait = nil
+        appOpenWaitTimeoutTask?.cancel()
+        appOpenWaitTimeoutTask = nil
+        if isAppOpenLoadingCoverVisible {
+            isAppOpenLoadingCoverVisible = false
+        }
+        if markInteractive {
+            isContentAlreadyInteractive = true
+        }
+        refreshBannerVisibility()
+        if hadWait, let skipReason, AdPolicy.isEnabled && !hasAdFreeAccess {
+            analytics.appOpenAdSkipped(reason: skipReason)
+            recordDebugAppOpen("app_open_ad_skipped:\(skipReason)")
         }
     }
 
@@ -292,24 +448,37 @@ final class AdService: NSObject, ObservableObject {
 
     @objc private func appDidBecomeActive() {
         evaluateForegroundAppOpenIfPending()
-        // Once the app has settled into active interactive state, never show a late App Open Ad.
-        isContentAlreadyInteractive = true
+        // Once the app has settled into active interactive state (not waiting inside
+        // a bounded launch/return cover), never show a late App Open Ad over content.
+        if pendingAppOpenWait == nil {
+            isContentAlreadyInteractive = true
+        }
 
         if isEligible {
-            if isReady {
-                loadAppOpenAdIfNeeded()
-                loadInterstitialAdIfNeeded()
-            }
             if !isReady || !didUpdateConsent {
                 Task { await prepareIfNeeded() }
             }
+            #if DEBUG
+            if isReady && AdPolicy.bypassAppOpenThrottleForQA {
+                loadAppOpenAdIfNeeded()
+            }
+            #endif
         }
     }
 
     @objc private func appDidEnterBackground() {
         enteredBackgroundAt = Date()
         pendingForegroundAppOpenCheck = false
+        cancelAppOpenWait(skipReason: nil, markInteractive: false)
         isContentAlreadyInteractive = false
+        appOpenRetryTask?.cancel()
+        appOpenRetryTask = nil
+        interstitialRetryTask?.cancel()
+        interstitialRetryTask = nil
+        rewardedRetryTask?.cancel()
+        rewardedRetryTask = nil
+        deferredPreloadTask?.cancel()
+        deferredPreloadTask = nil
         // If user backgrounded while waiting for a Rewarded Ad to load, cancel so it never fires unexpectedly on return.
         if activeWatchRequest != nil {
             cancelRewardedAd(reason: "app_backgrounded")
@@ -340,6 +509,7 @@ final class AdService: NSObject, ObservableObject {
             daysSinceInstall: store.daysSinceInstall,
             isOnboardingActive: isOnboardingActive,
             hasFirstLockScreenActivated: hasFirstLockScreenActivated,
+            launchCount: currentLaunchCount,
             enteredBackgroundAt: backgroundedAt,
             lastFullScreenAdDismissedAt: effectiveLastFullScreenDismissedAt,
             todayImpressionCount: frequencyStore.appOpenImpressionCount(on: now),
@@ -353,18 +523,25 @@ final class AdService: NSObject, ObservableObject {
         case .show:
             guard let ad = usableAppOpenAd else {
                 analytics.appOpenAdSkipped(reason: "ad_not_ready")
-                loadAppOpenAdIfNeeded()
                 return
             }
             _ = presentAppOpenAd(ad)
         case .skip(let reason):
+            // Every eligibility gate passed (including >=30s dwell, off 90s cooldown, under daily cap,
+            // no active protection) and only the cached ad is missing: fetch on-demand under a brief
+            // bounded cover so this exact return converts directly into an impression (high Show Rate).
+            if reason == "ad_not_ready",
+               let backgroundedAt,
+               isReady,
+               !isFullScreenAdPresenting {
+                appOpenLoadFailures = 0
+                startAppOpenWait(.warmReturn(backgroundedAt: backgroundedAt), timeout: AdPolicy.appOpenWarmReturnTimeout)
+                loadAppOpenAdIfNeeded()
+                return
+            }
             if AdPolicy.isEnabled && !hasAdFreeAccess {
                 analytics.appOpenAdSkipped(reason: reason)
                 recordDebugAppOpen("app_open_ad_skipped:\(reason)")
-            }
-            if reason == "ad_not_ready" {
-                appOpenLoadFailures = 0
-                loadAppOpenAdIfNeeded()
             }
         }
     }
@@ -403,7 +580,7 @@ final class AdService: NSObject, ObservableObject {
         }
         if isPhotoQuickActionActive { return "photo_quick_action_active" }
         if isSettingsOrPermissionActive { return "settings_or_permission_active" }
-        if isGatheringConsent { return "consent_form_active" }
+        if isConsentFormPresenting { return "consent_form_active" }
         if let hierarchyBlocker = TopViewControllerResolver.activeAppOpenBlocker() {
             return hierarchyBlocker
         }
@@ -499,6 +676,40 @@ final class AdService: NSObject, ObservableObject {
             consentState: consentState
         )
         recordDebugAppOpen("app_open_ad_loaded")
+
+        // If we are inside an active bounded cold-launch or warm-return wait, present immediately.
+        if let waitMode = pendingAppOpenWait {
+            guard UIApplication.shared.applicationState == .active else {
+                cancelAppOpenWait(skipReason: "app_not_active", markInteractive: false)
+                return
+            }
+            let now = Date()
+            let input = AppOpenAdPolicyInput(
+                isAdsEnabled: AdPolicy.isEnabled,
+                isEntitlementResolved: entitlementResolved,
+                hasAdFreeAccess: hasAdFreeAccess,
+                daysSinceInstall: store.daysSinceInstall,
+                isOnboardingActive: isOnboardingActive,
+                hasFirstLockScreenActivated: hasFirstLockScreenActivated,
+                launchCount: currentLaunchCount,
+                enteredBackgroundAt: waitMode.backgroundedAt,
+                lastFullScreenAdDismissedAt: effectiveLastFullScreenDismissedAt,
+                todayImpressionCount: frequencyStore.appOpenImpressionCount(on: now),
+                hasUsablePreloadedAd: true,
+                isContentAlreadyInteractive: false,
+                activeProtectionReason: activeProtectionReason(now: now),
+                now: now
+            )
+            switch AppOpenAdPolicyEvaluator.evaluate(input) {
+            case .show:
+                cancelAppOpenWait(skipReason: nil, markInteractive: false)
+                if !presentAppOpenAd(ad) {
+                    isContentAlreadyInteractive = true
+                }
+            case .skip(let reason):
+                cancelAppOpenWait(skipReason: reason, markInteractive: true)
+            }
+        }
     }
 
     private func didFailToLoadAppOpenAd(_ error: Error, requestId: String, startedAt: Date) {
@@ -518,8 +729,15 @@ final class AdService: NSObject, ObservableObject {
         recordDebugAppOpen("app_open_ad_load_failed:\(nsError.code)")
         lastDiagnosticMessage = "AppOpen load failed (\(Self.classifyAdError(nsError))): \(nsError.localizedDescription)"
 
-        guard let delay = AdPolicy.retryDelay(forFailureCount: appOpenLoadFailures) else {
-            // Bounded retry policy reached; wait for next eligible foreground return.
+        if pendingAppOpenWait != nil {
+            cancelAppOpenWait(skipReason: "load_failed", markInteractive: true)
+        }
+
+        // Never run idle background retries in production — the next eligible launch or
+        // >=30s foreground return will load fresh on demand so Show Rate stays high.
+        #if DEBUG
+        guard AdPolicy.bypassAppOpenThrottleForQA,
+              let delay = AdPolicy.retryDelay(forFailureCount: appOpenLoadFailures) else {
             return
         }
         appOpenRetryTask?.cancel()
@@ -529,6 +747,7 @@ final class AdService: NSObject, ObservableObject {
             self?.appOpenRetryTask = nil
             self?.loadAppOpenAdIfNeeded()
         }
+        #endif
     }
 
     @discardableResult
@@ -563,7 +782,11 @@ final class AdService: NSObject, ObservableObject {
                 reason: "can_present_failed"
             )
             recordDebugAppOpen("app_open_ad_show_failed:\(nsError.code)")
-            loadAppOpenAdIfNeeded()
+            #if DEBUG
+            if AdPolicy.bypassAppOpenThrottleForQA {
+                loadAppOpenAdIfNeeded()
+            }
+            #endif
             return false
         }
 
@@ -594,11 +817,16 @@ final class AdService: NSObject, ObservableObject {
         let now = Date()
         lastFullScreenAdDismissedAt = now
         frequencyStore.recordFullScreenAdDismissed(at: now)
+        isContentAlreadyInteractive = true
         if !unexpectedCleanup {
             analytics.appOpenAdDismissed(requestId: requestId, impressionRecorded: recordedImpression)
             recordDebugAppOpen("app_open_ad_dismissed")
         }
-        loadAppOpenAdIfNeeded()
+        #if DEBUG
+        if AdPolicy.bypassAppOpenThrottleForQA {
+            loadAppOpenAdIfNeeded()
+        }
+        #endif
     }
 
     // MARK: - Interstitial Ad preloading & natural-completion presentation
@@ -617,6 +845,35 @@ final class AdService: NSObject, ObservableObject {
         interstitialLoadedAt = nil
         interstitialLoadedRequestId = nil
         interstitialLoadedAdapter = nil
+    }
+
+    /// High-intent Interstitial preloader. Only sends a network ad request when the user
+    /// has completed their first protected action, is on an editor/capture/template/layout
+    /// surface where the next action can actually show an ad, and is off (or within 15s of
+    /// exiting) the shared 90-second cooldown.
+    func preloadInterstitialForHighIntentIfNeeded(forceImminentTrigger: Bool = false) {
+        let now = Date()
+        let input = InterstitialPreloadPolicyInput(
+            isAdsEnabled: AdPolicy.isEnabled,
+            isEntitlementResolved: entitlementResolved,
+            hasAdFreeAccess: hasAdFreeAccess,
+            isOnboardingActive: isOnboardingActive,
+            hasCompletedFirstProtectedAction: frequencyStore.hasCompletedFirstProtectedAction,
+            contentSaveCountAfterFirstAction: frequencyStore.contentSaveCountAfterFirstAction,
+            isImminentTriggerSurface: forceImminentTrigger,
+            lastFullScreenAdDismissedAt: effectiveLastFullScreenDismissedAt,
+            now: now
+        )
+        guard InterstitialPreloadPolicyEvaluator.evaluate(input) == .preload else {
+            return
+        }
+        lastInterstitialPreloadWasImminent = forceImminentTrigger
+        guard isReady else {
+            pendingInterstitialHighIntentPreload = true
+            pendingInterstitialPreloadWasImminent = pendingInterstitialPreloadWasImminent || forceImminentTrigger
+            return
+        }
+        loadInterstitialAdIfNeeded()
     }
 
     func loadInterstitialAdIfNeeded() {
@@ -686,21 +943,37 @@ final class AdService: NSObject, ObservableObject {
         lastDiagnosticMessage = "Interstitial load failed (\(reason)): \(nsError.localizedDescription)"
 
         guard isEligible,
+              UIApplication.shared.applicationState == .active,
               let delay = AdPolicy.retryDelay(forFailureCount: interstitialLoadFailures) else {
+            return
+        }
+        let checkInput = InterstitialPreloadPolicyInput(
+            isAdsEnabled: AdPolicy.isEnabled,
+            isEntitlementResolved: entitlementResolved,
+            hasAdFreeAccess: hasAdFreeAccess,
+            isOnboardingActive: isOnboardingActive,
+            hasCompletedFirstProtectedAction: frequencyStore.hasCompletedFirstProtectedAction,
+            contentSaveCountAfterFirstAction: frequencyStore.contentSaveCountAfterFirstAction,
+            isImminentTriggerSurface: lastInterstitialPreloadWasImminent,
+            lastFullScreenAdDismissedAt: effectiveLastFullScreenDismissedAt,
+            now: Date()
+        )
+        guard InterstitialPreloadPolicyEvaluator.evaluate(checkInput) == .preload else {
             return
         }
         interstitialRetryTask?.cancel()
         interstitialRetryTask = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(delay)) } catch { return }
-            guard !Task.isCancelled else { return }
-            self?.interstitialRetryTask = nil
-            self?.loadInterstitialAdIfNeeded()
+            guard !Task.isCancelled, let self else { return }
+            self.interstitialRetryTask = nil
+            self.preloadInterstitialForHighIntentIfNeeded(forceImminentTrigger: self.lastInterstitialPreloadWasImminent)
         }
     }
 
     /// Records a natural completion moment (template apply, layout profile apply,
     /// or todo/memo save) and immediately presents a preloaded interstitial if eligible.
-    /// Never waits for network loading; if not ready, skips cleanly and triggers background preload.
+    /// Never waits for network loading; if not ready, skips cleanly and preloads only
+    /// when the next trigger will be eligible.
     func recordNaturalActionAndPresentInterstitialIfReady(
         trigger: InterstitialTrigger,
         deferForSheetDismissal: Bool = false
@@ -713,7 +986,7 @@ final class AdService: NSObject, ObservableObject {
         if !hadFirstProtectedAction {
             frequencyStore.markFirstProtectedActionCompleted()
             analytics.interstitialAdSkipped(entryPoint: trigger.rawValue, reason: "first_action_protected")
-            loadInterstitialAdIfNeeded()
+            preloadInterstitialForHighIntentIfNeeded(forceImminentTrigger: trigger != .contentSaved)
             return
         }
 
@@ -766,15 +1039,19 @@ final class AdService: NSObject, ObservableObject {
         case .show:
             guard let ad = usableInterstitialAd else {
                 analytics.interstitialAdSkipped(entryPoint: trigger.rawValue, reason: "ad_not_ready")
-                loadInterstitialAdIfNeeded()
+                preloadInterstitialForHighIntentIfNeeded(forceImminentTrigger: trigger != .contentSaved)
                 return
             }
             _ = presentInterstitialAd(ad, entryPoint: trigger.rawValue)
         case .skip(let reason):
             analytics.interstitialAdSkipped(entryPoint: trigger.rawValue, reason: reason)
-            if reason == "ad_not_ready" {
+            if reason == "save_interval_not_reached" {
+                // Save N-1 just completed: if save N will be eligible (e.g. save 1 -> next is save 2),
+                // preload right now so the interstitial is ready before the user finishes save N.
+                preloadInterstitialForHighIntentIfNeeded(forceImminentTrigger: false)
+            } else if reason == "ad_not_ready" {
                 interstitialLoadFailures = 0
-                loadInterstitialAdIfNeeded()
+                preloadInterstitialForHighIntentIfNeeded(forceImminentTrigger: trigger != .contentSaved)
             }
         }
     }
@@ -794,7 +1071,7 @@ final class AdService: NSObject, ObservableObject {
            now.timeIntervalSince(ended) < AdPolicy.postPhotoPickerGraceWindow {
             return "photo_picker_return"
         }
-        if isGatheringConsent { return "consent_form_active" }
+        if isConsentFormPresenting { return "consent_form_active" }
         if UIApplication.shared.applicationState != .active { return "app_not_active" }
         return nil
     }
@@ -834,7 +1111,7 @@ final class AdService: NSObject, ObservableObject {
                 errorDomain: nil,
                 reason: "no_presentable_vc"
             )
-            loadInterstitialAdIfNeeded()
+            preloadInterstitialForHighIntentIfNeeded(forceImminentTrigger: entryPoint != InterstitialTrigger.contentSaved.rawValue)
             return false
         }
         do {
@@ -848,7 +1125,7 @@ final class AdService: NSObject, ObservableObject {
                 errorDomain: nsError.domain,
                 reason: "can_present_failed"
             )
-            loadInterstitialAdIfNeeded()
+            preloadInterstitialForHighIntentIfNeeded(forceImminentTrigger: entryPoint != InterstitialTrigger.contentSaved.rawValue)
             return false
         }
 
@@ -906,7 +1183,8 @@ final class AdService: NSObject, ObservableObject {
                 impressionRecorded: recordedImpression
             )
         }
-        loadInterstitialAdIfNeeded()
+        // Do not reload immediately after dismissal: user is now in 90s cooldown and may
+        // leave the app. High-intent preloading will load again when an eligible action approaches.
     }
 
     // MARK: - Rewarded Ad hybrid loading & presentation
@@ -938,8 +1216,11 @@ final class AdService: NSObject, ObservableObject {
             && AdPolicy.rewardedUnitID != nil
     }
 
-    /// Preloads a Rewarded Ad only for free users eligible to earn a 24h Ad Pass.
-    func preloadRewardedAdIfNeeded() {
+    /// Preloads a Rewarded Ad only for free users on screens that actually display a Rewarded Ad CTA.
+    func preloadRewardedAdIfNeeded(screenToken: UUID? = nil) {
+        if let screenToken {
+            activeRewardedSurfaceTokens.insert(screenToken)
+        }
         #if DEBUG
         let skip: String? = !AdPolicy.isEnabled ? "disabled" : !entitlementResolved ? "unresolved"
             : !canWatchRewardedAd ? "cannot_watch" : hasAdFreeAccess ? "ad_free" : AdPolicy.rewardedUnitID == nil ? "no_unit"
@@ -955,7 +1236,7 @@ final class AdService: NSObject, ObservableObject {
         else { return }
         // A full-screen ad dismissal (or a click-through return) can momentarily report
         // `.background` without a later didBecomeActive, which used to leave the next ad
-        // unloaded for the rest of the session. Retry shortly instead of dropping it.
+        // unloaded while the user stayed on the sheet. Retry shortly only while the CTA screen is visible.
         guard UIApplication.shared.applicationState != .background else {
             scheduleDeferredRewardedPreload()
             return
@@ -969,11 +1250,13 @@ final class AdService: NSObject, ObservableObject {
     }
 
     private func scheduleDeferredRewardedPreload() {
-        guard deferredPreloadTask == nil, deferredPreloadAttempts < AdPolicy.deferredPreloadMaxAttempts else { return }
+        guard !activeRewardedSurfaceTokens.isEmpty,
+              deferredPreloadTask == nil,
+              deferredPreloadAttempts < AdPolicy.deferredPreloadMaxAttempts else { return }
         deferredPreloadAttempts += 1
         deferredPreloadTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(AdPolicy.deferredPreloadDelay))
-            guard let self, !Task.isCancelled else { return }
+            guard let self, !Task.isCancelled, !self.activeRewardedSurfaceTokens.isEmpty else { return }
             self.deferredPreloadTask = nil
             self.preloadRewardedAdIfNeeded()
         }
@@ -1087,6 +1370,13 @@ final class AdService: NSObject, ObservableObject {
     }
 
     func screenDidDisappear(screenToken: UUID) {
+        activeRewardedSurfaceTokens.remove(screenToken)
+        if activeRewardedSurfaceTokens.isEmpty {
+            rewardedRetryTask?.cancel()
+            rewardedRetryTask = nil
+            deferredPreloadTask?.cancel()
+            deferredPreloadTask = nil
+        }
         cancelRewardedAd(screenToken: screenToken, reason: "screen_dismissed")
         if lastRewardedScreenToken == screenToken, case .failed = rewardedUIState {
             rewardedUIState = .hidden
@@ -1323,17 +1613,18 @@ final class AdService: NSObject, ObservableObject {
             return
         }
 
-        // Background preload failure: exponential backoff with strict retry limit.
-        guard canPreloadRewardedAd,
+        // Background preload failure: only retry while a Rewarded CTA screen is still visible.
+        guard !activeRewardedSurfaceTokens.isEmpty,
+              canPreloadRewardedAd,
               let delay = AdPolicy.retryDelay(forFailureCount: rewardedLoadFailures) else {
             return
         }
         rewardedRetryTask?.cancel()
         rewardedRetryTask = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(delay)) } catch { return }
-            guard !Task.isCancelled else { return }
-            self?.rewardedRetryTask = nil
-            self?.preloadRewardedAdIfNeeded()
+            guard !Task.isCancelled, let self, !self.activeRewardedSurfaceTokens.isEmpty else { return }
+            self.rewardedRetryTask = nil
+            self.preloadRewardedAdIfNeeded()
         }
     }
 
@@ -1609,6 +1900,19 @@ final class AdService: NSObject, ObservableObject {
             return
         }
 
+        let mayPresentConsentForm = ConsentInformation.shared.consentStatus == .required
+        if mayPresentConsentForm {
+            isConsentFormPresenting = true
+            cancelAppOpenWait(skipReason: "consent_form_active", markInteractive: true)
+            refreshBannerVisibility()
+        }
+        defer {
+            if mayPresentConsentForm {
+                isConsentFormPresenting = false
+                refreshBannerVisibility()
+            }
+        }
+
         do {
             let presenter = TopViewControllerResolver.topMostViewController()
             try await ConsentForm.loadAndPresentIfRequired(from: presenter)
@@ -1643,7 +1947,7 @@ final class AdService: NSObject, ObservableObject {
                 await startSDKIfAllowed()
                 if isReady { return }
             }
-            if !isGatheringConsent && didUpdateConsent {
+            if !isGatheringConsent && didUpdateConsent && (!ConsentInformation.shared.canRequestAds || didCompleteSDKStart) {
                 break
             }
             try? await Task.sleep(for: .milliseconds(100))
@@ -1658,6 +1962,8 @@ final class AdService: NSObject, ObservableObject {
         // Gate strictly on UMP's `canRequestAds`, never on ATT authorization or consentStatus == .obtained.
         guard isEligible, ConsentInformation.shared.canRequestAds else {
             isReady = false
+            refreshBannerVisibility()
+            cancelAppOpenWait(skipReason: nil, markInteractive: true)
             discardAppOpenAd()
             discardInterstitialAd()
             discardRewardedAd()
@@ -1675,25 +1981,84 @@ final class AdService: NSObject, ObservableObject {
             #endif
             didStartSDK = true
             sdkInitializationSummary = "starting"
+
+            // Wait for mediation adapters (Google, Meta, Unity) to finish initializing before
+            // the first ad request so bidding signals are included, capped by a bounded fallback.
+            sdkStartFallbackTask?.cancel()
+            sdkStartFallbackTask = Task { [weak self] in
+                do { try await Task.sleep(for: .seconds(AdPolicy.sdkInitReadyFallbackTimeout)) } catch { return }
+                guard !Task.isCancelled, let self, !self.didCompleteSDKStart else { return }
+                self.handleSDKStartCompleted()
+            }
+
             MobileAds.shared.start { [weak self] status in
-                let summary = status.adapterStatusesByClassName
-                    .sorted { $0.key < $1.key }
+                let sortedAdapters = status.adapterStatusesByClassName.sorted { $0.key < $1.key }
+                let summary = sortedAdapters
                     .map { name, adapter in
                         let short = name.replacingOccurrences(of: "GADMediationAdapter", with: "")
                         let state = adapter.state == .ready ? "ready" : "not_ready"
                         return "\(short):\(state)"
                     }
                     .joined(separator: ",")
+                let notReadyDetails = sortedAdapters
+                    .filter { $0.value.state != .ready }
+                    .map { name, adapter in
+                        let short = name.replacingOccurrences(of: "GADMediationAdapter", with: "")
+                        let latencyMs = Int((adapter.latency * 1000).rounded())
+                        return "\(short)(\(latencyMs)ms): \(adapter.description)"
+                    }
+                    .joined(separator: "; ")
+                #if DEBUG
+                NSLog("[LTN-Ads] sdkInit summary=%@ notReady=%@", summary, notReadyDetails.isEmpty ? "none" : notReadyDetails)
+                #endif
                 Task { @MainActor [weak self] in
-                    self?.sdkInitializationSummary = summary.isEmpty ? "started" : summary
+                    guard let self else { return }
+                    self.sdkInitializationSummary = summary.isEmpty ? "started" : summary
+                    if !notReadyDetails.isEmpty, self.lastDiagnosticMessage.isEmpty {
+                        self.lastDiagnosticMessage = "Mediation not_ready: \(notReadyDetails)"
+                    }
+                    self.handleSDKStartCompleted()
                 }
             }
+            return
         }
 
-        isReady = isEligible && ConsentInformation.shared.canRequestAds
-        if isReady {
+        if didCompleteSDKStart {
+            refreshReadinessAndPendingLoads()
+        }
+    }
+
+    private func handleSDKStartCompleted() {
+        sdkStartFallbackTask?.cancel()
+        sdkStartFallbackTask = nil
+        didCompleteSDKStart = true
+        refreshReadinessAndPendingLoads()
+    }
+
+    private func refreshReadinessAndPendingLoads() {
+        isReady = isEligible && didCompleteSDKStart && ConsentInformation.shared.canRequestAds
+        refreshBannerVisibility()
+        guard isReady else { return }
+
+        if pendingAppOpenWait != nil {
             loadAppOpenAdIfNeeded()
-            loadInterstitialAdIfNeeded()
+        } else {
+            #if DEBUG
+            if AdPolicy.bypassAppOpenThrottleForQA {
+                loadAppOpenAdIfNeeded()
+            }
+            #endif
+        }
+
+        if pendingInterstitialHighIntentPreload {
+            let imminent = pendingInterstitialPreloadWasImminent
+            pendingInterstitialHighIntentPreload = false
+            pendingInterstitialPreloadWasImminent = false
+            preloadInterstitialForHighIntentIfNeeded(forceImminentTrigger: imminent)
+        }
+
+        if !activeRewardedSurfaceTokens.isEmpty {
+            preloadRewardedAdIfNeeded()
         }
     }
 
@@ -1710,7 +2075,14 @@ final class AdService: NSObject, ObservableObject {
     func presentPrivacyOptions() async throws {
         guard !isGatheringConsent, UIApplication.shared.applicationState == .active else { return }
         isGatheringConsent = true
-        defer { isGatheringConsent = false }
+        isConsentFormPresenting = true
+        cancelAppOpenWait(skipReason: "consent_form_active", markInteractive: true)
+        refreshBannerVisibility()
+        defer {
+            isGatheringConsent = false
+            isConsentFormPresenting = false
+            refreshBannerVisibility()
+        }
         do {
             let presenter = TopViewControllerResolver.topMostViewController()
             try await ConsentForm.presentPrivacyOptionsForm(from: presenter)

@@ -205,13 +205,21 @@ struct AnalyticsServiceTests {
             precision: 2,
             adapterName: "GADMAdapterGoogle"
         )
+        service.bannerAdPaid(
+            requestId: "req-4",
+            value: 0.001,
+            currency: "USD",
+            precision: 2,
+            adapterName: "GADMAdapterGoogle"
+        )
 
-        #expect(backend.names() == ["rewarded_ad_paid", "app_open_ad_paid", "interstitial_ad_paid"])
+        #expect(backend.names() == ["rewarded_ad_paid", "app_open_ad_paid", "interstitial_ad_paid", "banner_ad_paid"])
         #expect(!backend.names().contains("ad_impression"))
         #expect(backend.parameters(for: "rewarded_ad_paid")?["ad_is_test"] as? Int == (AdPolicy.isTest ? 1 : 0))
         #expect(backend.parameters(for: "rewarded_ad_paid")?["is_revenue_event"] as? Int == 0)
         #expect(backend.parameters(for: "app_open_ad_paid")?["ad_is_test"] as? Int == (AdPolicy.isTest ? 1 : 0))
         #expect(backend.parameters(for: "interstitial_ad_paid")?["is_revenue_event"] as? Int == 0)
+        #expect(backend.parameters(for: "banner_ad_paid")?["is_revenue_event"] as? Int == 0)
     }
 
     @Test func migrationOutcomesReportOnlyWhenSomethingHappened() {

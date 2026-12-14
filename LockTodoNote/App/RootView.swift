@@ -31,6 +31,11 @@ struct RootView: View {
                         .environment(\.palette, palette)
                 }
             }
+            .overlay {
+                if ads.isAppOpenLoadingCoverVisible {
+                    AppOpenLoadingCoverView()
+                }
+            }
             .tint(palette.accent)
             .environment(\.palette, palette)
             .background(palette.background)

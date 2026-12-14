@@ -140,11 +140,17 @@ struct LockScreenTabView: View {
         }
         .onChange(of: isCaptureFocused) { focused in
             ads.setCaptureOrEditorActive(focused || editingTodo != nil || editingCard != nil || isEditingDday)
+            if focused {
+                ads.preloadInterstitialForHighIntentIfNeeded()
+            }
         }
         .onChange(of: editingTodo != nil) { _ in
             ads.setCaptureOrEditorActive(isCaptureFocused || editingTodo != nil || editingCard != nil || isEditingDday)
         }
         .onChange(of: editingCard != nil) { _ in
+            ads.setCaptureOrEditorActive(isCaptureFocused || editingTodo != nil || editingCard != nil || isEditingDday)
+        }
+        .onChange(of: isEditingDday) { _ in
             ads.setCaptureOrEditorActive(isCaptureFocused || editingTodo != nil || editingCard != nil || isEditingDday)
         }
         .onDisappear {
@@ -428,6 +434,7 @@ struct LockScreenTabView: View {
             return
         }
 
+        let previousTemplate = settingsStore.settings.template
         let section: ShortcutInsertPriority = captureMode == .memo ? .memo : .todo
         let resolved = template.resolvedTemplate(for: section)
         settingsStore.settings.selectedContentSection = section
@@ -437,12 +444,18 @@ struct LockScreenTabView: View {
         }
         analytics.templateChanged(resolved.rawValue)
         dashboard.publish()
+        var openedModal = false
         if resolved.usesDday {
             isEditingDday = true
+            openedModal = true
         }
         if resolved == .photoQuickActions,
            PhotoQuickActionStore(store: environment.appGroup).loadConfig().buttons.isEmpty {
             showsPhotoQuickSettings = true
+            openedModal = true
+        }
+        if previousTemplate != resolved && !openedModal && template != .imageTodo {
+            ads.recordNaturalActionAndPresentInterstitialIfReady(trigger: .templateApplied)
         }
     }
 

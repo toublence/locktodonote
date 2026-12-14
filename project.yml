@@ -61,6 +61,12 @@ packages:
   MetaAudienceNetwork:
     url: https://github.com/facebook/FBAudienceNetwork.git
     exactVersion: "6.22.0"
+  UnityAdapter:
+    url: https://github.com/googleads/googleads-mobile-ios-mediation-unity.git
+    revision: 85ed786e866d6de9cdb30c9059c36d77bcb76af4
+  UnityAds:
+    url: https://github.com/Unity-Technologies/Unity-Ads-Swift-Package.git
+    exactVersion: "4.22.0"
 
 targets:
   LockTodoNote:
@@ -92,6 +98,10 @@ targets:
         product: MetaAdapterTarget
       - package: MetaAudienceNetwork
         product: FBAudienceNetwork
+      - package: UnityAdapter
+        product: UnityAdapterTarget
+      - package: UnityAds
+        product: UnityAds
       - sdk: EventKit.framework
       - sdk: BackgroundTasks.framework
       - target: LockTodoNoteWidgetExtension

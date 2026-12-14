@@ -1,6 +1,7 @@
 import XCTest
 
-/// Device E2E for onboarding, Lock Screen apply, and the AdMob formats (banner removed).
+/// Device E2E for onboarding, Lock Screen apply, and all 4 AdMob formats
+/// (Anchored Adaptive Banner, High-Intent Interstitial, App Open, and On-Demand Rewarded).
 /// Debug build + Google's official test ad units only (`-device-qa-ads`, never
 /// `-qa-production-ads`). Each test starts from a wiped App Group as a free user.
 @MainActor
@@ -235,20 +236,27 @@ final class AdMonetizationE2EUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
-    // MARK: - 3. Banner removed
+    // MARK: - 3. Anchored Adaptive Banner (main content tabs only)
 
-    func test04NoBannerOnAnyMainTab() {
+    func test04AdaptiveBannerOnMainTabsAndHiddenOnSettings() {
         let app = launch()
         XCTAssertTrue(app.buttons["navigation.today"].waitForExistence(timeout: 30))
         dismissStartupSheets(app)
         wait(app.staticTexts["qa.ads"], "eligible=true", 30)
-        Thread.sleep(forTimeInterval: 8)
-        for destination in ["today", "calendar", "automation", "settings"] where app.buttons["navigation.\(destination)"].exists {
+        let banner = app.descendants(matching: .any)["ads.anchoredAdaptiveBanner"]
+        XCTAssertTrue(banner.waitForExistence(timeout: 25), "adaptive banner should load on Today tab")
+        shot("04-banner-today")
+        for destination in ["calendar", "automation"] where app.buttons["navigation.\(destination)"].exists {
             app.buttons["navigation.\(destination)"].tap()
             Thread.sleep(forTimeInterval: 1.5)
-            XCTAssertFalse(app.descendants(matching: .any)["ads.anchoredAdaptiveBanner"].exists, "banner on \(destination)")
-            XCTAssertFalse(app.otherElements.matching(NSPredicate(format: "label CONTAINS[c] 'Test Ad'")).firstMatch.exists, "ad creative on \(destination)")
-            shot("04-no-banner-\(destination)")
+            XCTAssertTrue(banner.exists, "banner stays mounted on \(destination)")
+            shot("04-banner-\(destination)")
+        }
+        if app.buttons["navigation.settings"].exists {
+            app.buttons["navigation.settings"].tap()
+            Thread.sleep(forTimeInterval: 1.5)
+            XCTAssertFalse(banner.exists, "banner must be hidden on Settings tab")
+            shot("04-no-banner-settings")
         }
     }
 
@@ -259,25 +267,18 @@ final class AdMonetizationE2EUITests: XCTestCase {
         XCTAssertTrue(app.buttons["navigation.today"].waitForExistence(timeout: 30))
         dismissStartupSheets(app)
         log("launch", app)
-        // Let the interstitial preload after the first protected action.
+        // First action is protected; save 1 triggers high-intent preload; save 2 presents.
         save("E2E first", app)
         assertNoFullScreenAd("first protected save", in: app, for: 4)
-        Thread.sleep(forTimeInterval: 15)
         save("E2E save 1", app)
         assertNoFullScreenAd("save 1", in: app, for: 3)
+        Thread.sleep(forTimeInterval: 8)
         save("E2E save 2", app)
-        assertNoFullScreenAd("save 2", in: app, for: 3)
-        save("E2E save 3", app)
         let start = Date()
         XCTAssertTrue(expectAndCloseFullScreenAd("05-interstitial", in: app, appearTimeout: 8))
         print("E2E interstitial appeared+closed in \(Date().timeIntervalSince(start))s")
-        // Cooldown: a template apply right after dismissal must not show another ad.
-        let template = app.buttons["template.calendarItems"]
-        scrollTo(template, in: app)
-        XCTAssertTrue(template.exists)
-        template.tap()
-        assertNoFullScreenAd("cooldown template apply", in: app, for: 6)
-        for index in 4...6 { save("E2E save \(index)", app) }
+        // Cooldown (90s): saves right after dismissal must not show another ad.
+        for index in 3...4 { save("E2E save \(index)", app) }
         assertNoFullScreenAd("cooldown save cadence", in: app, for: 4)
         shot("05-cooldown-no-ad")
     }

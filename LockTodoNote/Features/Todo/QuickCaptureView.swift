@@ -106,14 +106,21 @@ struct QuickCaptureView: View {
         .onAppear {
             if !allowedModes.contains(mode) { mode = allowedModes.first ?? .memo }
         }
-        .onDisappear { analytics.captureEnded(source: source, result: "interrupted") }
+        .onDisappear {
+            if isFocused { ads.setCaptureOrEditorActive(false) }
+            analytics.captureEnded(source: source, result: "interrupted")
+        }
         .onChange(of: mode) { newMode in
             analytics.captureEnded(source: source, result: "type_changed")
             analytics.quickAddTypeSelected(type: newMode.rawValue, source: source)
             if isFocused { analytics.captureStarted(type: newMode.rawValue, source: source) }
         }
         .onChange(of: isFocused) { focused in
-            if focused { analytics.quickCaptureFocused(type: mode.rawValue, source: source) }
+            ads.setCaptureOrEditorActive(focused)
+            if focused {
+                analytics.quickCaptureFocused(type: mode.rawValue, source: source)
+                ads.preloadInterstitialForHighIntentIfNeeded()
+            }
         }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {

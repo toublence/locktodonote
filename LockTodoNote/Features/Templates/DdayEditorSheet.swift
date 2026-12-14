@@ -6,6 +6,7 @@ struct DdayEditorSheet: View {
     @EnvironmentObject private var settingsStore: LockScreenSettingsStore
     @EnvironmentObject private var dashboard: DashboardCoordinator
     @EnvironmentObject private var analytics: AnalyticsService
+    @EnvironmentObject private var ads: AdService
     @Environment(\.dismiss) private var dismiss
 
     @State private var title = ""
@@ -73,6 +74,7 @@ struct DdayEditorSheet: View {
             memo = settings.ddayMemo ?? ""
             hasTarget = settings.ddayTargetDate != nil
             targetDate = settings.ddayTargetDate ?? Date()
+            ads.preloadInterstitialForHighIntentIfNeeded()
         }
     }
 
@@ -83,5 +85,9 @@ struct DdayEditorSheet: View {
         if hasTarget { analytics.ddaySet() }
         dashboard.publish()
         dismiss()
+        ads.recordNaturalActionAndPresentInterstitialIfReady(
+            trigger: .contentSaved,
+            deferForSheetDismissal: true
+        )
     }
 }

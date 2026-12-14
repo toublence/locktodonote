@@ -105,6 +105,7 @@ struct QuickAddSheet: View {
         .onAppear {
             isFocused = true
             analytics.quickCaptureFocused(type: mode.rawValue, source: source)
+            ads.preloadInterstitialForHighIntentIfNeeded()
         }
         .onDisappear { analytics.captureEnded(source: source, result: "interrupted") }
         .alert(
@@ -230,6 +231,7 @@ struct MemoEditorSheet: View {
         .onAppear {
             text = card.body.isEmpty ? card.title : card.body
             showOnLockScreen = card.isPinned
+            ads.preloadInterstitialForHighIntentIfNeeded()
         }
         .alert(
             saveError ?? "",
@@ -254,7 +256,15 @@ struct MemoEditorSheet: View {
         updated.isPinned = showOnLockScreen
         updated.showOnLockScreen = showOnLockScreen
         updated.updatedAt = Date()
-        if cardStore.upsert(updated) { dismiss() } else { failSave() }
+        if cardStore.upsert(updated) {
+            dismiss()
+            ads.recordNaturalActionAndPresentInterstitialIfReady(
+                trigger: .contentSaved,
+                deferForSheetDismissal: true
+            )
+        } else {
+            failSave()
+        }
     }
 
     private func failSave() {
@@ -338,6 +348,7 @@ struct TodoEditorSheet: View {
             text = entry.item.text
             recurrence = entry.item.recurrence
             advancedRepeat = entry.item.advancedRepeat
+            ads.preloadInterstitialForHighIntentIfNeeded()
         }
         .alert(
             saveError ?? "",

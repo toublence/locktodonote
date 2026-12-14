@@ -198,6 +198,7 @@ final class AppEnvironment: ObservableObject {
         // if the flag never got written.
         self.needsOnboarding = !completed && cardStore.cards.isEmpty
         self.ads.setOnboardingActive(self.needsOnboarding)
+        self.ads.prepareColdLaunchIfEligible()
         if let data = defaults?.data(forKey: Self.pendingPurchaseKey),
            let envelope = try? JSONDecoder().decode(PendingPurchaseEnvelope.self, from: data) {
             pendingPurchaseContext = envelope.context

@@ -78,8 +78,15 @@ struct PaywallView: View {
         }
         .onAppear {
             ads.setPaywallActive(true)
-            if !purchases.hasPaidEntitlement && !purchases.hasStarterTrial {
-                ads.preloadRewardedAdIfNeeded()
+            // Only preload a Rewarded Ad when this Paywall actually renders a Rewarded Ad CTA
+            // (template-specific or photo triggers). Non-template Pro triggers (themes, reminders,
+            // smart repeat, layout limits, Settings) have no rewarded button and must not waste requests.
+            if !purchases.hasPaidEntitlement,
+               !purchases.hasStarterTrial,
+               !purchases.hasAdPass,
+               let target = rewardedTargetTemplate,
+               purchases.canWatchRewardedAd(for: target) {
+                ads.preloadRewardedAdIfNeeded(screenToken: screenToken)
             }
         }
         .task {

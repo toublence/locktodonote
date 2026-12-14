@@ -1,0 +1,123 @@
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test -project LockTodoNote.xcodeproj -scheme LockTodoNote -configuration Debug -destination "platform=iOS Simulator,id=8199CAEF-F6D7-4F57-8D08-6DA85FF4274A" -parallel-testing-enabled NO -derivedDataPath /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214 -resultBundlePath docs/qa-simulator-ads/00-unit-tests.xcresult "-only-testing:LockTodoNoteTests"
+
+Resolve Package Graph
+
+Fetching from https://github.com/firebase/nanopb.git (cached)
+
+Fetching from https://github.com/google/GoogleAppMeasurement.git (cached)
+
+Fetching from https://github.com/google/abseil-cpp-binary.git (cached)
+
+Fetching from https://github.com/firebase/leveldb.git (cached)
+
+Fetching from https://github.com/firebase/firebase-ios-sdk (cached)
+
+Fetching from https://github.com/google/GoogleDataTransport.git (cached)
+
+Fetching from https://github.com/googleads/swift-package-manager-google-mobile-ads.git (cached)
+
+Fetching from https://github.com/googleads/swift-package-manager-google-user-messaging-platform.git (cached)
+
+Fetching from https://github.com/googleads/googleads-mobile-ios-mediation-meta.git (cached)
+
+Fetching from https://github.com/google/interop-ios-for-google-sdks.git (cached)
+
+Fetching from https://github.com/facebook/FBAudienceNetwork.git (cached)
+
+Fetching from https://github.com/google/promises.git (cached)
+
+Fetching from https://github.com/google/gtm-session-fetcher.git (cached)
+
+Fetching from https://github.com/googleads/google-ads-on-device-conversion-ios-sdk (cached)
+
+Fetching from https://github.com/google/app-check.git (cached)
+
+Fetching from https://github.com/google/GoogleUtilities.git (cached)
+
+Fetching from https://github.com/google/grpc-binary.git (cached)
+
+Creating working copy of package ‘nanopb’
+
+Creating working copy of package ‘firebase-ios-sdk’
+
+Creating working copy of package ‘GoogleDataTransport’
+
+Creating working copy of package ‘GoogleAppMeasurement’
+
+Creating working copy of package ‘abseil-cpp-binary’
+
+Creating working copy of package ‘leveldb’
+
+Creating working copy of package ‘googleads-mobile-ios-mediation-meta’
+
+Checking out 1.2024072200.0 of package ‘abseil-cpp-binary’
+
+Checking out 2.30910.1 of package ‘nanopb’
+
+Checking out 1.22.5 of package ‘leveldb’
+
+Checking out 12.18.0 of package ‘GoogleAppMeasurement’
+
+Checking out 10.1.1 of package ‘GoogleDataTransport’
+
+Checking out 0a3d0597402162334fb5e11816ca612478180095 of package ‘googleads-mobile-ios-mediation-meta’
+
+Creating working copy of package ‘promises’
+
+Creating working copy of package ‘swift-package-manager-google-mobile-ads’
+
+Checking out 2.4.1 of package ‘promises’
+
+Checking out 13.11.0 of package ‘swift-package-manager-google-mobile-ads’
+
+Creating working copy of package ‘swift-package-manager-google-user-messaging-platform’
+
+Creating working copy of package ‘interop-ios-for-google-sdks’
+
+Checking out 3.1.0 of package ‘swift-package-manager-google-user-messaging-platform’
+
+Creating working copy of package ‘gtm-session-fetcher’
+
+Creating working copy of package ‘app-check’
+
+Creating working copy of package ‘FBAudienceNetwork’
+
+Checking out 101.0.0 of package ‘interop-ios-for-google-sdks’
+
+Creating working copy of package ‘GoogleUtilities’
+
+Checking out 5.3.1 of package ‘gtm-session-fetcher’
+
+Creating working copy of package ‘google-ads-on-device-conversion-ios-sdk’
+
+Creating working copy of package ‘grpc-binary’
+
+Checking out 6.22.0 of package ‘FBAudienceNetwork’
+
+Checking out 8.1.2 of package ‘GoogleUtilities’
+
+Checking out 12.18.0 of package ‘firebase-ios-sdk’
+
+Checking out 3.6.1 of package ‘google-ads-on-device-conversion-ios-sdk’
+
+Checking out 11.3.1 of package ‘app-check’
+
+Checking out 1.69.1 of package ‘grpc-binary’
+
+failed downloading 'https://dl.google.com/firebase/ios/appads/3.6.0/GoogleAdsOnDeviceConversion.zip' which is required by binary target 'GoogleAdsOnDeviceConversion': /Users/nam/Library/Caches/org.swift.swiftpm/artifacts/https___dl_google_com_firebase_ios_appads_3_6_0_GoogleAdsOnDeviceConversion_zip already exists in file systemfailed downloading 'https://dl.google.com/firebase/ios/swiftpm/12.18.0/GoogleAppMeasurement.zip' which is required by binary target 'GoogleAppMeasurement': /Users/nam/Library/Caches/org.swift.swiftpm/artifacts/https___dl_google_com_firebase_ios_swiftpm_12_18_0_GoogleAppMeasurement_zip already exists in file systemfailed downloading 'https://dl.google.com/googleadmobadssdk/310516d18f0d600c/googlemobileadsios-spm-13.11.0.zip' which is required by binary target 'GoogleMobileAds': /Users/nam/Library/Caches/org.swift.swiftpm/artifacts/https___dl_google_com_googleadmobadssdk_310516d18f0d600c_googlemobileadsios_spm_13_11_0_zip already exists in file systemfailed downloading 'https://dl.google.com/firebase/ios/bin/abseil/1.2024072200.0/rc0/absl.zip' which is required by binary target 'absl': /Users/nam/Library/Caches/org.swift.swiftpm/artifacts/https___dl_google_com_firebase_ios_bin_abseil_1_2024072200_0_rc0_absl_zip already exists in file systemfailed downloading 'https://dl.google.com/firebase/ios/bin/grpc/1.69.1/rc0/openssl_grpc.zip' which is required by binary target 'openssl_grpc': /Users/nam/Library/Caches/org.swift.swiftpm/artifacts/https___dl_google_com_firebase_ios_bin_grpc_1_69_1_rc0_openssl_grpc_zip already exists in file systemfailed downloading 'https://dl.google.com/firebase/ios/bin/grpc/1.69.1/rc0/grpcpp.zip' which is required by binary target 'grpcpp': /Users/nam/Library/Caches/org.swift.swiftpm/artifacts/https___dl_google_com_firebase_ios_bin_grpc_1_69_1_rc0_grpcpp_zip already exists in file systemfailed downloading 'https://dl.google.com/firebase/ios/bin/firestore/12.18.0/rc0/FirebaseFirestoreInternal.zip' which is required by binary target 'FirebaseFirestoreInternal': /Users/nam/Library/Caches/org.swift.swiftpm/artifacts/https___dl_google_com_firebase_ios_bin_firestore_12_18_0_rc0_FirebaseFirestoreInternal_zip already exists in file systemfailed downloading 'https://developers.facebook.com/resources/FBAudienceNetwork-6.22.0-SPM.zip' which is required by binary target 'FBAudienceNetwork': /Users/nam/Library/Caches/org.swift.swiftpm/artifacts/https___developers_facebook_com_resources_FBAudienceNetwork_6_22_0_SPM_zip already exists in file systemfailed downloading 'https://dl.google.com/firebase/ios/bin/grpc/1.69.1/rc0/grpc.zip' which is required by binary target 'grpc': /Users/nam/Library/Caches/org.swift.swiftpm/artifacts/https___dl_google_com_firebase_ios_bin_grpc_1_69_1_rc0_grpc_zip already exists in file systemfatalError
+Resolved source packages:
+  LockTodoNoteShared: (null)
+
+xcodebuild: error: Could not resolve package dependencies:
+  failed downloading 'https://dl.google.com/firebase/ios/appads/3.6.0/GoogleAdsOnDeviceConversion.zip' which is required by binary target 'GoogleAdsOnDeviceConversion': /Users/nam/Library/Caches/org.swift.swiftpm/artifacts/https___dl_google_com_firebase_ios_appads_3_6_0_GoogleAdsOnDeviceConversion_zip already exists in file system
+  failed downloading 'https://dl.google.com/firebase/ios/swiftpm/12.18.0/GoogleAppMeasurement.zip' which is required by binary target 'GoogleAppMeasurement': /Users/nam/Library/Caches/org.swift.swiftpm/artifacts/https___dl_google_com_firebase_ios_swiftpm_12_18_0_GoogleAppMeasurement_zip already exists in file system
+  failed downloading 'https://dl.google.com/googleadmobadssdk/310516d18f0d600c/googlemobileadsios-spm-13.11.0.zip' which is required by binary target 'GoogleMobileAds': /Users/nam/Library/Caches/org.swift.swiftpm/artifacts/https___dl_google_com_googleadmobadssdk_310516d18f0d600c_googlemobileadsios_spm_13_11_0_zip already exists in file system
+  failed downloading 'https://dl.google.com/firebase/ios/bin/abseil/1.2024072200.0/rc0/absl.zip' which is required by binary target 'absl': /Users/nam/Library/Caches/org.swift.swiftpm/artifacts/https___dl_google_com_firebase_ios_bin_abseil_1_2024072200_0_rc0_absl_zip already exists in file system
+  failed downloading 'https://dl.google.com/firebase/ios/bin/grpc/1.69.1/rc0/openssl_grpc.zip' which is required by binary target 'openssl_grpc': /Users/nam/Library/Caches/org.swift.swiftpm/artifacts/https___dl_google_com_firebase_ios_bin_grpc_1_69_1_rc0_openssl_grpc_zip already exists in file system
+  failed downloading 'https://dl.google.com/firebase/ios/bin/grpc/1.69.1/rc0/grpcpp.zip' which is required by binary target 'grpcpp': /Users/nam/Library/Caches/org.swift.swiftpm/artifacts/https___dl_google_com_firebase_ios_bin_grpc_1_69_1_rc0_grpcpp_zip already exists in file system
+  failed downloading 'https://dl.google.com/firebase/ios/bin/firestore/12.18.0/rc0/FirebaseFirestoreInternal.zip' which is required by binary target 'FirebaseFirestoreInternal': /Users/nam/Library/Caches/org.swift.swiftpm/artifacts/https___dl_google_com_firebase_ios_bin_firestore_12_18_0_rc0_FirebaseFirestoreInternal_zip already exists in file system
+  failed downloading 'https://developers.facebook.com/resources/FBAudienceNetwork-6.22.0-SPM.zip' which is required by binary target 'FBAudienceNetwork': /Users/nam/Library/Caches/org.swift.swiftpm/artifacts/https___developers_facebook_com_resources_FBAudienceNetwork_6_22_0_SPM_zip already exists in file system
+  failed downloading 'https://dl.google.com/firebase/ios/bin/grpc/1.69.1/rc0/grpc.zip' which is required by binary target 'grpc': /Users/nam/Library/Caches/org.swift.swiftpm/artifacts/https___dl_google_com_firebase_ios_bin_grpc_1_69_1_rc0_grpc_zip already exists in file system
+  fatalError
+

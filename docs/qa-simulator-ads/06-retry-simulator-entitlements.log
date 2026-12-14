@@ -1,0 +1,2 @@
+Linking with simulator entitlement sections: 62 Debug app objects with ['GoogleAppMeasurement', 'LockTodoNoteShared_7DB5E12DCF85731E_PackageProduct', 'FirebaseAnalytics', 'GoogleAdsOnDeviceConversion', 'UnityAds', 'GoogleMobileAds', 'UnityAdapter', 'FBAudienceNetwork', 'UserMessagingPlatform', 'MetaAdapter', 'GoogleAppMeasurementIdentitySupport']
+Built and verified /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T/locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app

@@ -1,0 +1,493 @@
+getpwuid_r did not find a match for uid 501
+Filtering the log data using "process == "LockTodoNote" OR composedMessage CONTAINS[c] "com.namslab.glancecard""
+Timestamp               Ty Process[PID:TID]
+2026-12-14 09:08:23.707 I  SpringBoard[78128:933387] [com.apple.launchservices:datasep] application record search init. Node: (null) bundleID: com.namslab.glancecard itemID: 0
+2026-12-14 09:08:23.711 Db SpringBoard[78128:933387] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:08:23.714 Db SpringBoard[78128:933387] [com.apple.iconservices:default] Suffixed bundle ID: com.namslab.glancecard/B60F727B-C3E6-3F6B-910E-BE86BFABC927
+2026-12-14 09:08:23.717 Db SpringBoard[78128:933387] [com.apple.iconservices:default] Registered <ISBundleIdentifierIcon 0x60000266d100>BundleID: com.namslab.glancecard digest: 4BD361F9-D884-3955-880E-3C2AC1A23218
+2026-12-14 09:08:23.745 Db iconservicesagent[78320:93373f] [com.apple.iconservices:default] Processing generation request from 78128 icon: <ISBundleIdentifierIcon 0x600000cb69c0>BundleID: com.namslab.glancecard digest: 4BD361F9-D884-3955-880E-3C2AC1A23218 image descriptor: <ISImageDescriptor: 0x6000028a3e80> (68.00, 68.00)@3x v:0 l:5 a:0:0:0:0 t:0:0:0:0 s:2 ps: 0 digest: 9E1D8C88-D314-329D-BE0F-1D262142B74B
+2026-12-14 09:08:23.745 I  iconservicesagent[78320:93373f] [com.apple.launchservices:datasep] application record search init. Node: (null) bundleID: com.namslab.glancecard itemID: 0
+2026-12-14 09:08:23.758 Db iconservicesagent[78320:93373f] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:08:23.946 Db iconservicesagent[78320:93373f] [com.apple.iconservices:default] Generated image for icon <ISBundleIdentifierIcon 0x600000cb69c0>BundleID: com.namslab.glancecard digest: 4BD361F9-D884-3955-880E-3C2AC1A23218 -- Validation token DB UUID ED319629-9626-44E9-BCE3-0B3CFDF0A1D0 seq No 1956
+2026-12-14 09:08:23.959 Db iconservicesagent[78320:93373f] [com.apple.iconservices:default] Processing generation request from 78128 icon: <ISBundleIdentifierIcon 0x600000cf5840>BundleID: com.namslab.glancecard digest: 4BD361F9-D884-3955-880E-3C2AC1A23218 image descriptor: <ISImageDescriptor: 0x6000028b9c20> (68.00, 68.00)@3x v:20000 l:5 a:0:0:0:0 t:0:0:0:0 s:2 ps: 0 digest: E0F23702-19F0-35BF-B6A3-67328315366B
+2026-12-14 09:08:23.959 I  iconservicesagent[78320:93373f] [com.apple.launchservices:datasep] application record search init. Node: (null) bundleID: com.namslab.glancecard itemID: 0
+2026-12-14 09:08:23.959 Db iconservicesagent[78320:93373f] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:08:24.231 Db iconservicesagent[78320:93373f] [com.apple.iconservices:default] Generated image for icon <ISBundleIdentifierIcon 0x600000cf5840>BundleID: com.namslab.glancecard digest: 4BD361F9-D884-3955-880E-3C2AC1A23218 -- Validation token DB UUID ED319629-9626-44E9-BCE3-0B3CFDF0A1D0 seq No 1956
+2026-12-14 09:08:25.059 Db liveactivitiesd[78227:9333dd] [com.apple.defaults:User Defaults] looked up value (
+    "com.namslab.glancecard"
+) for key FirstResponseRecords in CFPrefsPlistSource<0x600003f30380> (Domain: com.apple.liveactivitiesd, User: kCFPreferencesCurrentUser, ByHost: No, Container: (null), Contents Need Refresh: No) via CFPrefsSearchListSource<0x600003f30180> (Domain: com.apple.liveactivitiesd, Container: (null) Non-launch persona: 0)
+2026-12-14 09:08:25.633 I  SpringBoard[78128:933387] [com.apple.launchservices:datasep] application record search init. Node: (null) bundleID: com.namslab.glancecard itemID: 0
+2026-12-14 09:08:25.633 Db SpringBoard[78128:933387] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:08:25.633 Db SpringBoard[78128:933387] [com.apple.iconservices:default] Suffixed bundle ID: com.namslab.glancecard/B60F727B-C3E6-3F6B-910E-BE86BFABC927
+2026-12-14 09:08:25.633 Db SpringBoard[78128:933387] [com.apple.iconservices:default] Registered <ISBundleIdentifierIcon 0x600002627e00>BundleID: com.namslab.glancecard digest: 4BD361F9-D884-3955-880E-3C2AC1A23218
+2026-12-14 09:08:25.634 Db SpringBoard[78128:933387] [com.apple.iconservices:default] Retrieved cached image for <ISBundleIdentifierIcon 0x600002627e00>BundleID: com.namslab.glancecard digest: 4BD361F9-D884-3955-880E-3C2AC1A23218. Searched against `<ISImageDescriptor: 0x600000268f00> (68.00, 68.00)@3x v:0 l:5 a:0:0:0:0 t:0:0:0:0 s:2 ps: 0 digest: 9E1D8C88-D314-329D-BE0F-1D262142B74B` resulted in (68.000000->68.000000,68.000000->68.000000)@3.000000x p?:0: <IFImage 0x600000268e60>  CGImage: <CGImage 0x349412ec0> (DP)
+	<<CGColorSpace 0x6000017582a0> (kCGColorSpaceICCBased; kCGColorSpaceModelRGB; sRGB IEC61966-2.1; extended range)>
+		width = 204, height = 204, bpc = 16, bpp = 64, row bytes = 1632, 
+		kCGImageAlphaPremultipliedLast | kCGImageByteOrder16Little  | kCGImagePixelFormatPacked | kCGBitmapFloatComponents 
+		is mask? No, has masking color? No, has soft mask? No, has matte? No, should interpolate? Yes Layer data size: 37288
+2026-12-14 09:08:25.634 Db SpringBoard[78128:933387] [com.apple.iconservices:default] Retrieved cached image for <ISBundleIdentifierIcon 0x600002627e00>BundleID: com.namslab.glancecard digest: 4BD361F9-D884-3955-880E-3C2AC1A23218. Searched against `<ISImageDescriptor: 0x600000268c80> (68.00, 68.00)@3x v:20000 l:5 a:0:0:0:0 t:0:0:0:0 s:2 ps: 0 digest: E0F23702-19F0-35BF-B6A3-67328315366B` resulted in (68.000000->68.000000,68.000000->68.000000)@3.000000x p?:0: <IFImage 0x600000225ea0>  CGImage: <CGImage 0x3687239c0> (DP)
+	<<CGColorSpace 0x6000017582a0> (kCGColorSpaceICCBased; kCGColorSpaceModelRGB; sRGB IEC61966-2.1; extended range)>
+		width = 204, height = 204, bpc = 16, bpp = 64, row bytes = 1632, 
+		kCGImageAlphaPremultipliedLast | kCGImageByteOrder16Little  | kCGImagePixelFormatPacked | kCGBitmapFloatComponents 
+		is mask? No, has masking color? No, has soft mask? No, has matte? No, should interpolate? Yes Layer data size: 37288
+2026-12-14 09:08:25.732 I  SpringBoard[78128:933387] [com.apple.launchservices:datasep] application record search init. Node: (null) bundleID: com.namslab.glancecard itemID: 0
+2026-12-14 09:08:25.732 Db SpringBoard[78128:933387] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:08:25.732 Db SpringBoard[78128:933387] [com.apple.iconservices:default] Suffixed bundle ID: com.namslab.glancecard/B60F727B-C3E6-3F6B-910E-BE86BFABC927
+2026-12-14 09:08:25.732 Db SpringBoard[78128:933387] [com.apple.iconservices:default] Registered <ISBundleIdentifierIcon 0x600002640e00>BundleID: com.namslab.glancecard digest: 4BD361F9-D884-3955-880E-3C2AC1A23218
+2026-12-14 09:08:25.732 Db SpringBoard[78128:933387] [com.apple.iconservices:default] Retrieved cached image for <ISBundleIdentifierIcon 0x600002640e00>BundleID: com.namslab.glancecard digest: 4BD361F9-D884-3955-880E-3C2AC1A23218. Searched against `<ISImageDescriptor: 0x60000023db80> (68.00, 68.00)@3x v:0 l:5 a:0:0:0:0 t:0:0:0:0 s:2 ps: 0 digest: 9E1D8C88-D314-329D-BE0F-1D262142B74B` resulted in (68.000000->68.000000,68.000000->68.000000)@3.000000x p?:0: <IFImage 0x60000023e120>  CGImage: <CGImage 0x342769280> (DP)
+	<<CGColorSpace 0x6000017582a0> (kCGColorSpaceICCBased; kCGColorSpaceModelRGB; sRGB IEC61966-2.1; extended range)>
+		width = 204, height = 204, bpc = 16, bpp = 64, row bytes = 1632, 
+		kCGImageAlphaPremultipliedLast | kCGImageByteOrder16Little  | kCGImagePixelFormatPacked | kCGBitmapFloatComponents 
+		is mask? No, has masking color? No, has soft mask? No, has matte? No, should interpolate? Yes Layer data size: 37288
+2026-12-14 09:08:25.732 Db SpringBoard[78128:933387] [com.apple.iconservices:default] Retrieved cached image for <ISBundleIdentifierIcon 0x600002640e00>BundleID: com.namslab.glancecard digest: 4BD361F9-D884-3955-880E-3C2AC1A23218. Searched against `<ISImageDescriptor: 0x60000023f8e0> (68.00, 68.00)@3x v:20000 l:5 a:0:0:0:0 t:0:0:0:0 s:2 ps: 0 digest: E0F23702-19F0-35BF-B6A3-67328315366B` resulted in (68.000000->68.000000,68.000000->68.000000)@3.000000x p?:0: <IFImage 0x60000023ef80>  CGImage: <CGImage 0x367e483e0> (DP)
+	<<CGColorSpace 0x6000017582a0> (kCGColorSpaceICCBased; kCGColorSpaceModelRGB; sRGB IEC61966-2.1; extended range)>
+		width = 204, height = 204, bpc = 16, bpp = 64, row bytes = 1632, 
+		kCGImageAlphaPremultipliedLast | kCGImageByteOrder16Little  | kCGImagePixelFormatPacked | kCGBitmapFloatComponents 
+		is mask? No, has masking color? No, has soft mask? No, has matte? No, should interpolate? Yes Layer data size: 37288
+2026-12-14 09:08:27.626 Db pkd[78306:933a15] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] info [PlugInKit] => [(null)]
+2026-12-14 09:08:27.626 Df pkd[78306:933a15] [com.apple.PlugInKit:discovery] [d (null)] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] Created plugin
+2026-12-14 09:08:27.626 I  pkd[78306:933a15] [com.apple.PlugInKit:discovery] [d (null)] <[u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)],[d (null)] [/Users/nam/Library/Developer/CoreSimulator/Devices/8199CAEF-F6D7-4F57-8D08-6DA85FF4274A/data/Containers/Bundle/Application/38F3B848-7718-4F31-9729-9540F0CC9EF5/LockTodoNote.app/PlugIns/LockTodoNoteShareExtension.appex]>
+2026-12-14 09:08:27.626 Df pkd[78306:933a15] [com.apple.PlugInKit:discovery] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] found for single-match query
+2026-12-14 09:08:27.626 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: annotations = {
+}
+2026-12-14 09:08:27.627 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: will be managed by runningboard
+2026-12-14 09:08:27.636 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized name: LockTodoNote
+2026-12-14 09:08:27.636 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized short name: LockTodoNote
+2026-12-14 09:08:27.885 Df pkd[78306:933a15] [com.apple.PlugInKit:discovery] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] found for single-match query
+2026-12-14 09:08:27.885 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: annotations = {
+}
+2026-12-14 09:08:27.885 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: will be managed by runningboard
+2026-12-14 09:08:27.886 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized name: LockTodoNote
+2026-12-14 09:08:27.886 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized short name: LockTodoNote
+2026-12-14 09:08:27.952 Df pkd[78306:933a15] [com.apple.PlugInKit:discovery] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] found for single-match query
+2026-12-14 09:08:27.952 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: annotations = {
+}
+2026-12-14 09:08:27.952 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: will be managed by runningboard
+2026-12-14 09:08:27.953 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized name: LockTodoNote
+2026-12-14 09:08:27.953 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized short name: LockTodoNote
+2026-12-14 09:08:27.960 Df pkd[78306:933a15] [com.apple.PlugInKit:discovery] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] found for single-match query
+2026-12-14 09:08:27.960 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: annotations = {
+}
+2026-12-14 09:08:27.960 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: will be managed by runningboard
+2026-12-14 09:08:27.960 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized name: LockTodoNote
+2026-12-14 09:08:27.960 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized short name: LockTodoNote
+2026-12-14 09:08:27.979 Df pkd[78306:933a15] [com.apple.PlugInKit:discovery] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] found for single-match query
+2026-12-14 09:08:27.979 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: annotations = {
+}
+2026-12-14 09:08:27.979 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: will be managed by runningboard
+2026-12-14 09:08:27.980 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized name: LockTodoNote
+2026-12-14 09:08:27.980 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized short name: LockTodoNote
+2026-12-14 09:08:28.065 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: annotations = {
+}
+2026-12-14 09:08:28.065 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: will be managed by runningboard
+2026-12-14 09:08:28.065 Df pkd[78306:933a15] [com.apple.PlugInKit:discovery] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] found for single-match query
+2026-12-14 09:08:28.066 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized name: LockTodoNote
+2026-12-14 09:08:28.066 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized short name: LockTodoNote
+2026-12-14 09:08:28.078 Df pkd[78306:933a15] [com.apple.PlugInKit:discovery] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] found for single-match query
+2026-12-14 09:08:28.078 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: annotations = {
+}
+2026-12-14 09:08:28.078 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: will be managed by runningboard
+2026-12-14 09:08:28.079 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized name: LockTodoNote
+2026-12-14 09:08:28.079 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized short name: LockTodoNote
+2026-12-14 09:08:28.087 Df pkd[78306:933a15] [com.apple.PlugInKit:discovery] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] found for single-match query
+2026-12-14 09:08:28.090 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: annotations = {
+}
+2026-12-14 09:08:28.090 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: will be managed by runningboard
+2026-12-14 09:08:28.090 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized name: LockTodoNote
+2026-12-14 09:08:28.090 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized short name: LockTodoNote
+2026-12-14 09:08:28.109 Df pkd[78306:933a15] [com.apple.PlugInKit:discovery] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] found for single-match query
+2026-12-14 09:08:28.110 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: annotations = {
+}
+2026-12-14 09:08:28.110 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: will be managed by runningboard
+2026-12-14 09:08:28.121 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized name: LockTodoNote
+2026-12-14 09:08:28.121 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized short name: LockTodoNote
+2026-12-14 09:08:28.131 Df pkd[78306:933a15] [com.apple.PlugInKit:discovery] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] found for single-match query
+2026-12-14 09:08:28.131 Db sharingd[78153:93398f] [com.apple.PlugInKit:annotations] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] -[PKPlugInCore updateFromForm:] got annotation from form: {
+}
+2026-12-14 09:08:28.131 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized name: LockTodoNote
+2026-12-14 09:08:28.131 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized short name: LockTodoNote
+2026-12-14 09:08:28.176 Df pkd[78306:933a15] [com.apple.PlugInKit:discovery] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] found for single-match query
+2026-12-14 09:08:28.180 Db sharingd[78153:93398f] [com.apple.PlugInKit:annotations] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] -[PKPlugInCore updateFromForm:] got annotation from form: {
+}
+2026-12-14 09:08:28.180 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized name: LockTodoNote
+2026-12-14 09:08:28.180 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized short name: LockTodoNote
+2026-12-14 09:08:28.276 Df pkd[78306:933a15] [com.apple.PlugInKit:discovery] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] found for single-match query
+2026-12-14 09:08:28.276 Db sharingd[78153:93398f] [com.apple.PlugInKit:annotations] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] -[PKPlugInCore updateFromForm:] got annotation from form: {
+}
+2026-12-14 09:08:28.276 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized name: LockTodoNote
+2026-12-14 09:08:28.276 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized short name: LockTodoNote
+2026-12-14 09:08:28.326 Df pkd[78306:933a15] [com.apple.PlugInKit:discovery] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] found for single-match query
+2026-12-14 09:08:28.327 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: annotations = {
+}
+2026-12-14 09:08:28.327 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: will be managed by runningboard
+2026-12-14 09:08:28.327 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized name: LockTodoNote
+2026-12-14 09:08:28.327 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized short name: LockTodoNote
+2026-12-14 09:08:28.627 I  sharingd[78153:93398f] [com.apple.sharing:ShareSheet] ExtensionsCache: Extension com.namslab.glancecard.ShareExtension did not pass activation rule
+2026-12-14 09:08:28.662 Df pkd[78306:933a6c] [com.apple.PlugInKit:discovery] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] found for single-match query
+2026-12-14 09:08:28.663 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: annotations = {
+}
+2026-12-14 09:08:28.663 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: will be managed by runningboard
+2026-12-14 09:08:28.663 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized name: LockTodoNote
+2026-12-14 09:08:28.663 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized short name: LockTodoNote
+2026-12-14 09:08:28.710 I  sharingd[78153:93398f] [com.apple.sharing:ShareSheet] ExtensionsCache: Extension com.namslab.glancecard.ShareExtension did not pass activation rule
+2026-12-14 09:08:28.908 Df pkd[78306:933a6c] [com.apple.PlugInKit:discovery] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] found for single-match query
+2026-12-14 09:08:28.921 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: annotations = {
+}
+2026-12-14 09:08:28.921 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: will be managed by runningboard
+2026-12-14 09:08:28.930 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized name: LockTodoNote
+2026-12-14 09:08:28.930 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized short name: LockTodoNote
+2026-12-14 09:08:29.081 I  sharingd[78153:93398f] [com.apple.sharing:ShareSheet] ExtensionsCache: Extension com.namslab.glancecard.ShareExtension did not pass activation rule
+2026-12-14 09:08:29.250 Df pkd[78306:933a6c] [com.apple.PlugInKit:discovery] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] found for single-match query
+2026-12-14 09:08:29.252 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: annotations = {
+}
+2026-12-14 09:08:29.252 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: will be managed by runningboard
+2026-12-14 09:08:29.252 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized name: LockTodoNote
+2026-12-14 09:08:29.252 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized short name: LockTodoNote
+2026-12-14 09:08:29.286 I  sharingd[78153:93398f] [com.apple.sharing:ShareSheet] ExtensionsCache: Extension com.namslab.glancecard.ShareExtension did not pass activation rule
+2026-12-14 09:08:29.481 Df pkd[78306:933a6c] [com.apple.PlugInKit:discovery] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] found for single-match query
+2026-12-14 09:08:29.486 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: annotations = {
+}
+2026-12-14 09:08:29.486 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: will be managed by runningboard
+2026-12-14 09:08:29.491 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized name: LockTodoNote
+2026-12-14 09:08:29.492 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized short name: LockTodoNote
+2026-12-14 09:08:29.567 I  sharingd[78153:93398f] [com.apple.sharing:ShareSheet] ExtensionsCache: Extension com.namslab.glancecard.ShareExtension did not pass activation rule
+2026-12-14 09:08:29.587 Df pkd[78306:933a6c] [com.apple.PlugInKit:discovery] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] found for single-match query
+2026-12-14 09:08:29.587 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: annotations = {
+}
+2026-12-14 09:08:29.587 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: will be managed by runningboard
+2026-12-14 09:08:29.591 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized name: LockTodoNote
+2026-12-14 09:08:29.591 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized short name: LockTodoNote
+2026-12-14 09:08:29.603 Db siriactionsd[78231:933c68] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:08:29.701 I  sharingd[78153:93398f] [com.apple.sharing:ShareSheet] ExtensionsCache: Extension com.namslab.glancecard.ShareExtension did not pass activation rule
+2026-12-14 09:08:29.759 Df pkd[78306:933a6c] [com.apple.PlugInKit:discovery] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] found for single-match query
+2026-12-14 09:08:29.760 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: annotations = {
+}
+2026-12-14 09:08:29.760 I  sharingd[78153:93398f] [com.apple.PlugInKit:discovery] com.namslab.glancecard.ShareExtension: will be managed by runningboard
+2026-12-14 09:08:29.760 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized name: LockTodoNote
+2026-12-14 09:08:29.760 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized short name: LockTodoNote
+2026-12-14 09:08:29.779 I  sharingd[78153:93398f] [com.apple.sharing:ShareSheet] ExtensionsCache: Extension com.namslab.glancecard.ShareExtension passed activation rule
+2026-12-14 09:08:29.819 Df pkd[78306:933a6c] [com.apple.PlugInKit:discovery] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] found for single-match query
+2026-12-14 09:08:29.819 Db sharingd[78153:93398f] [com.apple.PlugInKit:annotations] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] -[PKPlugInCore updateFromForm:] got annotation from form: {
+}
+2026-12-14 09:08:29.819 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized name: LockTodoNote
+2026-12-14 09:08:29.819 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized short name: LockTodoNote
+2026-12-14 09:08:29.846 I  sharingd[78153:93398f] [com.apple.sharing:ShareSheet] ExtensionsCache: Extension com.namslab.glancecard.ShareExtension did not pass activation rule
+2026-12-14 09:08:29.860 Df pkd[78306:933a6c] [com.apple.PlugInKit:discovery] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] found for single-match query
+2026-12-14 09:08:29.860 Db sharingd[78153:93398f] [com.apple.PlugInKit:annotations] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] -[PKPlugInCore updateFromForm:] got annotation from form: {
+}
+2026-12-14 09:08:29.860 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized name: LockTodoNote
+2026-12-14 09:08:29.860 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized short name: LockTodoNote
+2026-12-14 09:08:30.092 I  sharingd[78153:93398f] [com.apple.sharing:ShareSheet] ExtensionsCache: Extension com.namslab.glancecard.ShareExtension passed activation rule
+2026-12-14 09:08:30.120 Df pkd[78306:933a6c] [com.apple.PlugInKit:discovery] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] found for single-match query
+2026-12-14 09:08:30.121 Db sharingd[78153:93398f] [com.apple.PlugInKit:annotations] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] -[PKPlugInCore updateFromForm:] got annotation from form: {
+}
+2026-12-14 09:08:30.121 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized name: LockTodoNote
+2026-12-14 09:08:30.121 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized short name: LockTodoNote
+2026-12-14 09:08:30.137 I  sharingd[78153:93398f] [com.apple.sharing:ShareSheet] ExtensionsCache: Extension com.namslab.glancecard.ShareExtension passed activation rule
+2026-12-14 09:08:30.178 Db sharingd[78153:93398f] [com.apple.PlugInKit:annotations] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] -[PKPlugInCore updateFromForm:] got annotation from form: {
+}
+2026-12-14 09:08:30.178 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized name: LockTodoNote
+2026-12-14 09:08:30.178 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized short name: LockTodoNote
+2026-12-14 09:08:30.178 Df pkd[78306:933a6c] [com.apple.PlugInKit:discovery] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] found for single-match query
+2026-12-14 09:08:30.197 I  sharingd[78153:93398f] [com.apple.sharing:ShareSheet] ExtensionsCache: Extension com.namslab.glancecard.ShareExtension did not pass activation rule
+2026-12-14 09:08:30.252 Db sharingd[78153:93398f] [com.apple.PlugInKit:annotations] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] -[PKPlugInCore updateFromForm:] got annotation from form: {
+}
+2026-12-14 09:08:30.252 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized name: LockTodoNote
+2026-12-14 09:08:30.251 Df pkd[78306:933a6c] [com.apple.PlugInKit:discovery] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] found for single-match query
+2026-12-14 09:08:30.252 I  sharingd[78153:93398f] [com.apple.PlugInKit:ls] [u C203B9EA-BD36-4AB6-A014-64B248C37FC7] [com.namslab.glancecard.ShareExtension(1.2.4)] got localized short name: LockTodoNote
+2026-12-14 09:08:30.279 I  sharingd[78153:93398f] [com.apple.sharing:ShareSheet] ExtensionsCache: Extension com.namslab.glancecard.ShareExtension did not pass activation rule
+2026-12-14 09:08:33.686 Db SpringBoard[78128:933108] [com.apple.FrontBoard:AppDataStore] fetching object for key=_SBScenes appID=com.namslab.glancecard (synchronously)
+2026-12-14 09:08:33.687 Db SpringBoard[78128:933108] [com.apple.FrontBoard:AppDataStore] checking for prefetched object for key=_SBScenes appID=com.namslab.glancecard
+2026-12-14 09:08:33.687 Db SpringBoard[78128:933108] [com.apple.FrontBoard:AppDataStore] found object <NSDictionary: 0x600003239640; {
+    "sceneID:com.namslab.glancecard-default" =     {
+        canvasTitle = "";
+        initialDeviceOrientationFromSceneOrientationRequestSetup = 0;
+        interfaceOrientationFromUserResizing = 0;
+        persistenceIdentifier = "E952498E-F310-469D-8C10-3C9F3B954DD8";
+        sceneSessionRole = UIWindowSceneSessionRoleApplication;
+        settingUpSceneOrientationRequest = 0;
+        supportedInterfaceOrientationsFromSceneOrientationRequestSetup = 0;
+    };
+}>
+2026-12-14 09:08:33.687 Db SpringBoard[78128:933108] [com.apple.FrontBoard:AppDataStore] found prefetched object: <NSDictionary: 0x600003239640; {
+    "sceneID:com.namslab.glancecard-default" =     {
+        canvasTitle = "";
+        initialDeviceOrientationFromSceneOrientationRequestSetup = 0;
+        interfaceOrientationFromUserResizing = 0;
+        persistenceIdentifier = "E952498E-F310-469D-8C10-3C9F3B954DD8";
+        sceneSessionRole = UIWindowSceneSessionRoleApplication;
+        settingUpSceneOrientationRequest = 0;
+        supportedInterfaceOrientationsFromSceneOrientationRequestSetup = 0;
+    };
+}>
+2026-12-14 09:08:34.599 Db SpringBoard[78128:93334e] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:08:34.599 Db SpringBoard[78128:93334e] [com.apple.launchservices:enumeration] Found no viable bundles for bundle ID com.namslab.glancecard
+2026-12-14 09:08:39.784 Df WidgetRenderer_Default[78404:933877] [com.apple.chrono:widgetRendererClient] Received extension: <CHSWidgetExtension: 0x600001fb6460> {
+    identity = com.namslab.glancecard::com.namslab.glancecard.widget;
+    localizedDisplayName = LockTodoNote;
+    localizedBundleDisplayName = LockTodoNote;
+    entitlements = <CHSEntitlementCollection: 0x6000039a8280; usesEventService: NO; canOpenSystemURLs: NO; canKeepAlive: NO; invalidatesOnStorefrontChange: NO>;
+    widgets = {
+        <CHSWidgetDescriptor: 0x322007fe0> {
+            extensionIdentity = com.namslab.glancecard::com.namslab.glancecard.widget;
+            kind = GlanceCardLockScreenWidget;
+            displayName = LockTodoNote;
+            intentType = 0x0;
+            enabled = YES;
+            enablement = 0;
+            version = 2;
+            preferredBackgroundStyle = 0;
+            supportsVibrantContent = NO;
+            supportsAccentedContent = YES;
+            backgroundRemovable = YES;
+            sdkVersion = 26.1;
+            platform = 3;
+            hasDefaultIntent = NO;
+            supportedFamilies = "(systemMedium, accesso<…>
+2026-12-14 09:08:52.087 Db SpringBoard[78128:93334e] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:08:52.087 Db SpringBoard[78128:93334e] [com.apple.launchservices:enumeration] Found no viable bundles for bundle ID com.namslab.glancecard
+2026-12-14 09:08:53.467 Db searchd[78258:933bb1] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:08:53.467 Db searchd[78258:933bb1] [com.apple.launchservices:enumeration] Found no viable bundles for bundle ID com.namslab.glancecard
+2026-12-14 09:09:04.535 Db searchd[78258:933bb1] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:09:04.536 Db searchd[78258:933bb1] [com.apple.launchservices:enumeration] Found no viable bundles for bundle ID com.namslab.glancecard
+2026-12-14 09:09:05.343 I  searchd[78258:933bb1] [com.apple.launchservices:datasep] application record search init. Node: (null) bundleID: com.namslab.glancecard itemID: 0
+2026-12-14 09:09:05.344 Db searchd[78258:933bb1] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:09:05.345 Db searchd[78258:933bb1] (Search) Processing app:{ bundleID: com.namslab.glancecard, URL: file:///Users/nam/Library/Developer/CoreSimulator/Devices/8199CAEF-F6D7-4F57-8D08-6DA85FF4274A/data/Containers/Bundle/Application/38F3B848-7718-4F31-9729-9540F0CC9EF5/LockTodoNote.app/ }
+2026-12-14 09:09:05.345 I  searchd[78258:933bb1] [com.apple.launchservices:datasep] application record search init. Node: (null) bundleID: com.namslab.glancecard itemID: 0
+2026-12-14 09:09:05.345 Db searchd[78258:933bb1] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:09:05.346 Db searchd[78258:933bb1] (Search) setting isPlaceholder = 0 for com.namslab.glancecard
+2026-12-14 09:09:05.630 I  searchd[78258:933bb1] [com.apple.launchservices:datasep] application record search init. Node: (null) bundleID: com.namslab.glancecard itemID: 0
+2026-12-14 09:09:05.630 Db searchd[78258:933bb1] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:09:05.631 Db searchd[78258:933bb1] (Search) ### localized app name(com.namslab.glancecard) - LockTodoNote
+2026-12-14 09:09:05.643 Df searchd[78258:933bad] [com.apple.spotlight:default] _allInstalledApplicationsIdentifiers: {(
+    "fit.steps.app",
+    "com.apple.mobilesafari",
+    "com.namslab.motionfit.squat",
+    "com.ios.namslab.timelog",
+    "com.apple.DocumentsApp",
+    "com.namslab.dotto",
+    "com.apple.BarcodeScanner",
+    "com.apple.Preferences",
+    "com.apple.Passbook",
+    "com.namslab.onbit",
+    "com.apple.mobileslideshow",
+    "com.namslab.multitimer",
+    "com.namslab.subgallery",
+    "com.apple.MobileSMS",
+    "com.namslab.risely",
+    "nam.snapsweep.app",
+    "com.apple.Maps",
+    "com.namslab.dayflow",
+    "com.namslab.foldaxi",
+    "com.namslab.steady",
+    "nam.justcook.app",
+    "com.apple.Health",
+    "com.apple.MobileAddressBook",
+    "com.apple.Fitness",
+    "com.namslab.dailyhabit",
+    "com.namslab.nasdaq",
+    "com.apple.shortcuts",
+    "fit.multycopy.app",
+    "com.apple.Passwords",
+    "com.namslab.glancecard",
+    "com.namslab.motionfit.plank",
+    "com.namslab.motionfit.pushup",
+    "com.apple.mobilecal",
+    "com.apple.Bridge",
+    "com.apple.news",
+    "com.namslab.collagestudio",
+    "
+2026-12-14 09:09:05.644 Db searchd[78258:933bad] [com.apple.spotlight:default] installedApps: (
+    "fit.steps.app",
+    "com.apple.mobilesafari",
+    "com.namslab.motionfit.squat",
+    "com.ios.namslab.timelog",
+    "com.apple.DocumentsApp",
+    "com.namslab.dotto",
+    "com.apple.BarcodeScanner",
+    "com.apple.Preferences",
+    "com.apple.Passbook",
+    "com.namslab.onbit",
+    "com.apple.mobileslideshow",
+    "com.namslab.multitimer",
+    "com.namslab.subgallery",
+    "com.apple.MobileSMS",
+    "com.namslab.risely",
+    "nam.snapsweep.app",
+    "com.apple.Maps",
+    "com.namslab.dayflow",
+    "com.namslab.foldaxi",
+    "com.namslab.steady",
+    "nam.justcook.app",
+    "com.apple.Health",
+    "com.apple.MobileAddressBook",
+    "com.apple.Fitness",
+    "com.namslab.dailyhabit",
+    "com.namslab.nasdaq",
+    "com.apple.shortcuts",
+    "fit.multycopy.app",
+    "com.apple.Passwords",
+    "com.namslab.glancecard",
+    "com.namslab.motionfit.plank",
+    "com.namslab.motionfit.pushup",
+    "com.apple.mobilecal",
+    "com.apple.Bridge",
+    "com.apple.news",
+    "com.namslab.collagestudio",
+    "c
+2026-12-14 09:09:05.681 Db searchd[78258:933bb1] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:09:05.681 Db searchd[78258:933bb1] [com.apple.launchservices:enumeration] Found no viable bundles for bundle ID com.namslab.glancecard
+2026-12-14 09:09:05.708 Db searchd[78258:933bad] [com.apple.spotlight:default] previouslyInstalledApps: (
+    "fit.steps.app",
+    "com.apple.mobilesafari",
+    "com.namslab.motionfit.squat",
+    "com.ios.namslab.timelog",
+    "com.apple.DocumentsApp",
+    "com.namslab.dotto",
+    "com.apple.BarcodeScanner",
+    "com.apple.Preferences",
+    "com.apple.Passbook",
+    "com.namslab.onbit",
+    "com.apple.mobileslideshow",
+    "com.namslab.multitimer",
+    "com.namslab.subgallery",
+    "com.apple.MobileSMS",
+    "com.namslab.risely",
+    "nam.snapsweep.app",
+    "com.apple.Maps",
+    "com.namslab.dayflow",
+    "com.namslab.foldaxi",
+    "com.namslab.steady",
+    "nam.justcook.app",
+    "com.apple.Health",
+    "com.apple.MobileAddressBook",
+    "com.apple.Fitness",
+    "com.namslab.dailyhabit",
+    "com.namslab.nasdaq",
+    "com.apple.shortcuts",
+    "fit.multycopy.app",
+    "com.apple.Passwords",
+    "com.namslab.glancecard",
+    "com.namslab.motionfit.plank",
+    "com.namslab.motionfit.pushup",
+    "com.apple.mobilecal",
+    "com.apple.Bridge",
+    "com.apple.news",
+    "com.namslab.collagestudio",
+    "c
+2026-12-14 09:09:05.716 Db searchd[78258:933bb1] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:09:05.716 Db searchd[78258:933bb1] [com.apple.launchservices:enumeration] Found no viable bundles for bundle ID com.namslab.glancecard
+2026-12-14 09:09:06.418 I  searchd[78258:933bb1] [com.apple.launchservices:datasep] application record search init. Node: (null) bundleID: com.namslab.glancecard itemID: 0
+2026-12-14 09:09:06.418 Db searchd[78258:933bb1] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:09:06.419 Db searchd[78258:933bb1] (Search) Processing app:{ bundleID: com.namslab.glancecard, URL: file:///Users/nam/Library/Developer/CoreSimulator/Devices/8199CAEF-F6D7-4F57-8D08-6DA85FF4274A/data/Containers/Bundle/Application/38F3B848-7718-4F31-9729-9540F0CC9EF5/LockTodoNote.app/ }
+2026-12-14 09:09:06.419 I  searchd[78258:933bb1] [com.apple.launchservices:datasep] application record search init. Node: (null) bundleID: com.namslab.glancecard itemID: 0
+2026-12-14 09:09:06.419 Db searchd[78258:933bb1] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:09:06.419 Db searchd[78258:933bb1] (Search) setting isPlaceholder = 0 for com.namslab.glancecard
+2026-12-14 09:09:06.481 I  searchd[78258:933bb1] [com.apple.launchservices:datasep] application record search init. Node: (null) bundleID: com.namslab.glancecard itemID: 0
+2026-12-14 09:09:06.482 Db searchd[78258:933bb1] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:09:06.482 Db searchd[78258:933bb1] (Search) ### localized app name(com.namslab.glancecard) - LockTodoNote
+2026-12-14 09:09:07.096 I  SpringBoard[78128:93334e] [com.apple.launchservices:datasep] application record search init. Node: (null) bundleID: com.namslab.glancecard itemID: 0
+2026-12-14 09:09:07.096 Db SpringBoard[78128:93334e] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:09:07.097 Db SpringBoard[78128:93334e] (Search) Processing app:{ bundleID: com.namslab.glancecard, URL: file:///Users/nam/Library/Developer/CoreSimulator/Devices/8199CAEF-F6D7-4F57-8D08-6DA85FF4274A/data/Containers/Bundle/Application/38F3B848-7718-4F31-9729-9540F0CC9EF5/LockTodoNote.app/ }
+2026-12-14 09:09:07.097 I  SpringBoard[78128:93334e] [com.apple.launchservices:datasep] application record search init. Node: (null) bundleID: com.namslab.glancecard itemID: 0
+2026-12-14 09:09:07.097 Db SpringBoard[78128:93334e] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:09:07.097 Db SpringBoard[78128:93334e] (Search) setting isPlaceholder = 0 for com.namslab.glancecard
+2026-12-14 09:09:07.648 I  SpringBoard[78128:93334e] [com.apple.launchservices:datasep] application record search init. Node: (null) bundleID: com.namslab.glancecard itemID: 0
+2026-12-14 09:09:07.648 Db SpringBoard[78128:93334e] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:09:07.649 Db SpringBoard[78128:93334e] (Search) ### localized app name(com.namslab.glancecard) - LockTodoNote
+2026-12-14 09:09:28.186 I  siriknowledged[78368:933ac9] [com.apple.siri.vocabulary:KoaMapper] -[KMIntentVocabularyMultiDatasetBridge enumerateAllDatasets:usingBlock:] Enumerating Intents Custom Vocabulary from all available apps=[com.apple.SafetyMonitorApp, com.namslab.glancecard, com.apple.DocumentsApp, com.namslab.steady]
+2026-12-14 09:09:28.190 I  siriknowledged[78368:933ac9] [com.apple.siri.vocabulary:KoaMapper] -[KMIntentVocabularyDatasetBridge _resolveCascadeItemType] Skipping unrecognized intent slot: AutoShortcutNameType while enumerating data set from app: com.namslab.glancecard
+2026-12-14 09:10:37.748 I  SpringBoard[78128:933108] [com.apple.SpringBoard:LayoutAttributes] Returning best effort layout attributes for (sceneID:com.namslab.glancecard-default (displayOrdinal=0, orientation=Portrait))
+2026-12-14 09:10:39.765 Db SpringBoard[78128:933108] [com.apple.FrontBoard:AppDataStore] fetching object for key=_SBScenes appID=com.namslab.glancecard (synchronously)
+2026-12-14 09:10:39.765 Db SpringBoard[78128:933108] [com.apple.FrontBoard:AppDataStore] checking for prefetched object for key=_SBScenes appID=com.namslab.glancecard
+2026-12-14 09:10:39.765 Db SpringBoard[78128:933108] [com.apple.FrontBoard:AppDataStore] found object <NSDictionary: 0x600003239640; {
+    "sceneID:com.namslab.glancecard-default" =     {
+        canvasTitle = "";
+        initialDeviceOrientationFromSceneOrientationRequestSetup = 0;
+        interfaceOrientationFromUserResizing = 0;
+        persistenceIdentifier = "E952498E-F310-469D-8C10-3C9F3B954DD8";
+        sceneSessionRole = UIWindowSceneSessionRoleApplication;
+        settingUpSceneOrientationRequest = 0;
+        supportedInterfaceOrientationsFromSceneOrientationRequestSetup = 0;
+    };
+}>
+2026-12-14 09:10:39.765 Db SpringBoard[78128:933108] [com.apple.FrontBoard:AppDataStore] found prefetched object: <NSDictionary: 0x600003239640; {
+    "sceneID:com.namslab.glancecard-default" =     {
+        canvasTitle = "";
+        initialDeviceOrientationFromSceneOrientationRequestSetup = 0;
+        interfaceOrientationFromUserResizing = 0;
+        persistenceIdentifier = "E952498E-F310-469D-8C10-3C9F3B954DD8";
+        sceneSessionRole = UIWindowSceneSessionRoleApplication;
+        settingUpSceneOrientationRequest = 0;
+        supportedInterfaceOrientationsFromSceneOrientationRequestSetup = 0;
+    };
+}>
+2026-12-14 09:11:02.932 Db clipserviced[79693:9360b4] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:11:02.932 Db clipserviced[79693:9360b4] [com.apple.launchservices:enumeration] Found no viable bundles for bundle ID com.namslab.glancecard
+2026-12-14 09:11:03.191 Db clipserviced[79693:936172] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:11:05.758 Db swcd[78482:934f27] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:11:05.763 Db swcd[78482:934f27] [com.apple.swc:entry] No associated domains for bundle record { bundleID: com.namslab.glancecard, URL: file:///Users/nam/Library/Developer/CoreSimulator/Devices/8199CAEF-F6D7-4F57-8D08-6DA85FF4274A/data/Containers/Bundle/Application/38F3B848-7718-4F31-9729-9540F0CC9EF5/LockTodoNote.app/ }
+2026-12-14 09:12:05.936 Db installcoordinationd[80517:93744f] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:12:05.936 Db installcoordinationd[80517:93744f] [com.apple.installcoordination:daemon] _RemoveOrphanedParallelPlaceholders: Skipping because it doesn't have a parallel placeholder: { bundleID: com.namslab.glancecard, URL: file:///Users/nam/Library/Developer/CoreSimulator/Devices/8199CAEF-F6D7-4F57-8D08-6DA85FF4274A/data/Containers/Bundle/Application/38F3B848-7718-4F31-9729-9540F0CC9EF5/LockTodoNote.app/ }
+2026-12-14 09:12:39.706 Db installcoordinationd[80517:93744f] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:12:39.706 Db installcoordinationd[80517:93744f] [com.apple.launchservices:enumeration] Found no viable bundles for bundle ID com.namslab.glancecard
+2026-12-14 09:12:40.316 Db appstored[79117:93711b] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:12:42.142 Db appstored[79117:93711b] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:12:42.143 Db appstored[79117:93711b] [com.apple.launchservices:enumeration] Found no viable bundles for bundle ID com.namslab.glancecard
+2026-12-14 09:12:43.065 Db appstored[79117:9375d3] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:13:16.024 Df containermanagerd[78228:937fa3] [com.apple.containermanager:cache] Disk sync reporting on new entry: (com.namslab.glancecard|18446744073709551615|<MCMContainerPath: 0x6000026c8be0; [<MCMContainerClassPath: 0x6000021d57a0; persona [(null)]; [/Users/nam/Library/Developer/CoreSimulator/Devices/8199CAEF-F6D7-4F57-8D08-6DA85FF4274A/data/Containers]/[Data]/[Application] created>]/[347878FD-8C12-4B11-AC5A-C65FE76A4A86]/[(null)]>|1|E906178D-2206-4CB1-8DA5-4BD6138B872E|(null))
+2026-12-14 09:13:16.024 Db containermanagerd[78228:937fa3] [com.apple.containermanager:cache] Setting cache entry; identifier = com.namslab.glancecard, cache entry = (com.namslab.glancecard|18446744073709551615|<MCMContainerPath: 0x6000026c8be0; [<MCMContainerClassPath: 0x6000021d57a0; persona [(null)]; [/Users/nam/Library/Developer/CoreSimulator/Devices/8199CAEF-F6D7-4F57-8D08-6DA85FF4274A/data/Containers]/[Data]/[Application] created>]/[347878FD-8C12-4B11-AC5A-C65FE76A4A86]/[(null)]>|1|E906178D-2206-4CB1-8DA5-4BD6138B872E|(null)), next = (null)
+2026-12-14 09:13:25.416 Db assistantd[78132:938a82] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:13:28.582 I  assistant_service[80897:9388f4] [com.apple.siri:Intents] +[_INSyncTransaction beginTransactionForBundleID:bundlePath:syncSlot:]_block_invoke com.namslab.glancecard can sync AutoShortcutNameType
+2026-12-14 09:13:28.599 I  assistant_service[80897:9388f4] [com.apple.siri:Intents] -[_INSyncTransaction _beginTransaction] staging at /Users/nam/Library/Developer/CoreSimulator/Devices/8199CAEF-F6D7-4F57-8D08-6DA85FF4274A/data/Library/Assistant/CustomVocabulary/com.namslab.glancecard/0000000000000000000000000000000000000000/AutoShortcutNameType/StagedVocabulary.plist
+2026-12-14 09:13:28.648 I  assistant_service[80897:9388f4] [com.apple.siri:Intents] -[_INVocabularyGenerationDocument initWithContentsOfFile:] No file at /Users/nam/Library/Developer/CoreSimulator/Devices/8199CAEF-F6D7-4F57-8D08-6DA85FF4274A/data/Library/Assistant/CustomVocabulary/com.namslab.glancecard/0000000000000000000000000000000000000000/AutoShortcutNameType/StagedVocabulary.plist
+2026-12-14 09:13:28.649 I  assistant_service[80897:9388f4] [com.apple.siri:Plugin] -[SynapseSyncPlugin beginSyncWithInfo:configuration:] Begin app custom vocabulary sync with startAnchor='7' count:7 bundleID=com.namslab.glancecard slotName=AutoShortcutNameType latest=<_INVocabularyGenerationDocument 0x60000222d770>{at 7, 7 items} sent=<_INVocabularyGenerationDocument 0x600002210960>{at 7, 7 items}
+2026-12-14 09:13:28.653 I  assistant_service[80897:9388f4] [com.apple.siri:Intents] -[_INSyncTransaction _saveAndCleanup] Saving latest vocab <_INVocabularyGenerationDocument 0x60000222d770>{at 7, 7 items} to /Users/nam/Library/Developer/CoreSimulator/Devices/8199CAEF-F6D7-4F57-8D08-6DA85FF4274A/data/Library/Assistant/CustomVocabulary/com.namslab.glancecard/0000000000000000000000000000000000000000/AutoShortcutNameType/SentVocabulary.plist
+2026-12-14 09:13:28.686 I  assistant_service[80897:9388f4] [com.apple.siri:Intents] -[_INSyncTransaction _saveAndCleanup] Removing staged vocabulary at /Users/nam/Library/Developer/CoreSimulator/Devices/8199CAEF-F6D7-4F57-8D08-6DA85FF4274A/data/Library/Assistant/CustomVocabulary/com.namslab.glancecard/0000000000000000000000000000000000000000/AutoShortcutNameType/StagedVocabulary.plist
+2026-12-14 09:13:47.902 Db syncdefaultsd[81390:939290] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:13:47.903 Db syncdefaultsd[81390:939290] [com.apple.kvs:Misc] Checking if bundle identifier: com.namslab.glancecard is entitled for KVS
+2026-12-14 09:13:48.697 Db syncdefaultsd[81390:939290] [com.apple.kvs:Misc] Checking if bundle identifier: com.namslab.glancecard.ShareExtension is entitled for KVS
+2026-12-14 09:13:48.700 Db syncdefaultsd[81390:939290] [com.apple.kvs:Misc] Checking if bundle identifier: com.namslab.glancecard.widget is entitled for KVS
+2026-12-14 09:14:22.962 Df searchd[78258:939c37] [com.apple.spotlight:default] Apps changed: (
+    "fit.steps.app",
+    "com.apple.mobilesafari",
+    "com.namslab.motionfit.squat",
+    "com.ios.namslab.timelog",
+    "com.apple.DocumentsApp",
+    "com.namslab.dotto",
+    "com.apple.BarcodeScanner",
+    "com.apple.Preferences",
+    "com.apple.Passbook",
+    "com.namslab.onbit",
+    "com.apple.mobileslideshow",
+    "com.namslab.multitimer",
+    "com.namslab.subgallery",
+    "com.apple.MobileSMS",
+    "com.namslab.risely",
+    "nam.snapsweep.app",
+    "com.apple.Maps",
+    "com.namslab.dayflow",
+    "com.namslab.foldaxi",
+    "com.namslab.steady",
+    "nam.justcook.app",
+    "com.apple.Health",
+    "com.apple.MobileAddressBook",
+    "com.apple.Fitness",
+    "com.namslab.dailyhabit",
+    "com.namslab.nasdaq",
+    "com.apple.shortcuts",
+    "fit.multycopy.app",
+    "com.apple.Passwords",
+    "com.namslab.glancecard",
+    "com.namslab.motionfit.plank",
+    "com.namslab.motionfit.pushup",
+    "com.apple.mobilecal",
+    "com.apple.Bridge",
+    "com.apple.news",
+    "com.namslab.collagestudio",
+    "c
+2026-12-14 09:14:22.963 Db searchd[78258:939c3d] [com.apple.spotlight:default] app com.namslab.glancecard isPlaceholder 0
+2026-12-14 09:14:24.701 Db searchd[78258:939c36] [com.apple.launchservices:binding] BindingEvaluator::CreateWithBundleInfo(ID=com.namslab.glancecard, name=(null), CC=????, vers=(null))
+2026-12-14 09:14:24.712 Db searchd[78258:939c36] [com.apple.spotlight:default] com.namslab.glancecard genre (null), subgenre (
+), id 0
+

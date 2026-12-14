@@ -1,0 +1,71 @@
++zsh:7> qa_nested=/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/FBAudienceNetwork.framework
++zsh:8> codesign --force --sign - /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/FBAudienceNetwork.framework
+/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/FBAudienceNetwork.framework: replacing existing signature
++zsh:7> qa_nested=/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/FirebaseAnalytics.framework
++zsh:8> codesign --force --sign - /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/FirebaseAnalytics.framework
+/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/FirebaseAnalytics.framework: replacing existing signature
++zsh:7> qa_nested=/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/GoogleAdsOnDeviceConversion.framework
++zsh:8> codesign --force --sign - /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/GoogleAdsOnDeviceConversion.framework
+/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/GoogleAdsOnDeviceConversion.framework: replacing existing signature
++zsh:7> qa_nested=/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/GoogleAppMeasurement.framework
++zsh:8> codesign --force --sign - /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/GoogleAppMeasurement.framework
+/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/GoogleAppMeasurement.framework: replacing existing signature
++zsh:7> qa_nested=/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/GoogleAppMeasurementIdentitySupport.framework
++zsh:8> codesign --force --sign - /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/GoogleAppMeasurementIdentitySupport.framework
+/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/GoogleAppMeasurementIdentitySupport.framework: replacing existing signature
++zsh:7> qa_nested=/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/GoogleMobileAds.framework
++zsh:8> codesign --force --sign - /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/GoogleMobileAds.framework
+/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/GoogleMobileAds.framework: replacing existing signature
++zsh:7> qa_nested=/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/libXCTestBundleInject.dylib
++zsh:8> codesign --force --sign - /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/libXCTestBundleInject.dylib
+/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/libXCTestBundleInject.dylib: replacing existing signature
++zsh:7> qa_nested=/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/libXCTestSwiftSupport.dylib
++zsh:8> codesign --force --sign - /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/libXCTestSwiftSupport.dylib
+/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/libXCTestSwiftSupport.dylib: replacing existing signature
++zsh:7> qa_nested=/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/LockTodoNoteShared_7DB5E12DCF85731E_PackageProduct.framework
++zsh:8> codesign --force --sign - /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/LockTodoNoteShared_7DB5E12DCF85731E_PackageProduct.framework
+/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/LockTodoNoteShared_7DB5E12DCF85731E_PackageProduct.framework: replacing existing signature
++zsh:7> qa_nested=/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/MetaAdapter.framework
++zsh:8> codesign --force --sign - /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/MetaAdapter.framework
+/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/MetaAdapter.framework: replacing existing signature
++zsh:7> qa_nested=/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/Testing.framework
++zsh:8> codesign --force --sign - /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/Testing.framework
+/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/Testing.framework: replacing existing signature
++zsh:7> qa_nested=/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/UnityAdapter.framework
++zsh:8> codesign --force --sign - /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/UnityAdapter.framework
+/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/UnityAdapter.framework: replacing existing signature
++zsh:7> qa_nested=/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/UnityAds.framework
++zsh:8> codesign --force --sign - /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/UnityAds.framework
+/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/UnityAds.framework: replacing existing signature
++zsh:7> qa_nested=/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/UserMessagingPlatform.framework
++zsh:8> codesign --force --sign - /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/UserMessagingPlatform.framework
+/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/UserMessagingPlatform.framework: replacing existing signature
++zsh:7> qa_nested=/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/XCTAutomationSupport.framework
++zsh:8> codesign --force --sign - /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/XCTAutomationSupport.framework
+/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/XCTAutomationSupport.framework: replacing existing signature
++zsh:7> qa_nested=/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/XCTest.framework
++zsh:8> codesign --force --sign - /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/XCTest.framework
+/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/XCTest.framework: replacing existing signature
++zsh:7> qa_nested=/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/XCTestCore.framework
++zsh:8> codesign --force --sign - /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/XCTestCore.framework
+/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/XCTestCore.framework: replacing existing signature
++zsh:7> qa_nested=/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/XCTestSupport.framework
++zsh:8> codesign --force --sign - /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/XCTestSupport.framework
+/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/XCTestSupport.framework: replacing existing signature
++zsh:7> qa_nested=/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/XCUIAutomation.framework
++zsh:8> codesign --force --sign - /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/XCUIAutomation.framework
+/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/XCUIAutomation.framework: replacing existing signature
++zsh:7> qa_nested=/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/XCUnit.framework
++zsh:8> codesign --force --sign - /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/XCUnit.framework
+/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/Frameworks/XCUnit.framework: replacing existing signature
++zsh:10> qa_target=LockTodoNoteWidgetExtension
++zsh:11> codesign --force --sign - --entitlements /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Intermediates.noindex/LockTodoNote.build/Debug-iphonesimulator/LockTodoNoteWidgetExtension.build/LockTodoNoteWidgetExtension.appex-Simulated.xcent --generate-entitlement-der /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/PlugIns/LockTodoNoteWidgetExtension.appex
+/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/PlugIns/LockTodoNoteWidgetExtension.appex: replacing existing signature
++zsh:10> qa_target=LockTodoNoteShareExtension
++zsh:11> codesign --force --sign - --entitlements /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Intermediates.noindex/LockTodoNote.build/Debug-iphonesimulator/LockTodoNoteShareExtension.build/LockTodoNoteShareExtension.appex-Simulated.xcent --generate-entitlement-der /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/PlugIns/LockTodoNoteShareExtension.appex
+/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/PlugIns/LockTodoNoteShareExtension.appex: replacing existing signature
++zsh:13> [ -f /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/_CodeSignature/CodeResources ']'
++zsh:14> /bin/rm /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/_CodeSignature/CodeResources
++zsh:16> codesign --force --sign - --entitlements /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Intermediates.noindex/LockTodoNote.build/Debug-iphonesimulator/LockTodoNote.build/LockTodoNote.app-Simulated.xcent --generate-entitlement-der /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app
+/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app: replacing existing signature
++zsh:17> codesign --verify --deep /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app

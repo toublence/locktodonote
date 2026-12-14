@@ -1,0 +1,483 @@
+Building for debugging...
+[0/7] /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T/locktodonote-qa-shared-20261214/arm64-apple-macosx/debug/LockTodoNoteSharedPackageTests.derived/runner.swift
+[1/7] Write sources
+[4/7] Write swift-version--58304C5D6DBC2206.txt
+[6/29] Emitting module LockTodoNoteShared
+[7/29] Compiling LockTodoNoteShared SmartLockScreenSchedule.swift
+[8/29] Compiling LockTodoNoteShared GlanceDashboardAttributes.swift
+[9/29] Compiling LockTodoNoteShared FlutterDataMigrator.swift
+[10/29] Compiling LockTodoNoteShared AdvancedRepeatRule.swift
+[11/29] Compiling LockTodoNoteShared AppleReminderMirror.swift
+[12/29] Compiling LockTodoNoteShared AppleRemindersClient.swift
+[13/29] Compiling LockTodoNoteShared Card.swift
+[14/29] Compiling LockTodoNoteShared CardEnums.swift
+[15/29] Compiling LockTodoNoteShared CardMutations.swift
+[16/29] Compiling LockTodoNoteShared ChecklistItem.swift
+[17/29] Compiling LockTodoNoteShared FlutterDate.swift
+[18/29] Compiling LockTodoNoteShared LenientDecoding.swift
+[19/29] Compiling LockTodoNoteShared ProductIdentifiers.swift
+[20/29] Compiling LockTodoNoteShared QuickCaptureService.swift
+[21/36] Compiling LockTodoNoteShared AppGroupKeys.swift
+[22/36] Compiling LockTodoNoteShared AppGroupStore.swift
+[23/36] Compiling LockTodoNoteShared PendingItems.swift
+[24/36] Compiling LockTodoNoteShared ReviewEligibilityRecorder.swift
+[25/36] Compiling LockTodoNoteShared DashboardComposer.swift
+[26/36] Compiling LockTodoNoteShared DashboardModels.swift
+[27/36] Compiling LockTodoNoteShared LockScreenSettings.swift
+[28/36] Compiling LockTodoNoteShared RewardedAdPassStore.swift
+[29/36] Compiling LockTodoNoteShared SavedLink.swift
+[30/36] Compiling LockTodoNoteShared SmartQuickAddParser.swift
+[31/36] Compiling LockTodoNoteShared PhotoQuickActionEngine.swift
+[32/36] Compiling LockTodoNoteShared PhotoQuickActionModels.swift
+[33/36] Compiling LockTodoNoteShared PhotoQuickIcons.swift
+[34/36] Compiling LockTodoNoteShared PhotoQuickReminderScheduler.swift
+[35/48] Compiling LockTodoNoteSharedTests CardCodingTests.swift
+[36/48] Compiling LockTodoNoteSharedTests CardMutationsTests.swift
+[37/48] Compiling LockTodoNoteSharedTests DashboardComposerTests.swift
+[38/48] Compiling LockTodoNoteSharedTests FlutterDataMigratorTests.swift
+[39/48] Emitting module LockTodoNoteSharedTests
+[40/48] Compiling LockTodoNoteSharedTests FlutterDateTests.swift
+[41/48] Compiling LockTodoNoteSharedTests PhotoQuickActionTests.swift
+[42/48] Compiling LockTodoNoteSharedTests RewardedAdPassTests.swift
+[43/48] Compiling LockTodoNoteSharedTests AdvancedRepeatTests.swift
+[44/48] Compiling LockTodoNoteSharedTests AppGroupQueueTests.swift
+[45/48] Compiling LockTodoNoteSharedTests AppleReminderMirrorTests.swift
+[46/48] Compiling LockTodoNoteSharedTests CalendarRecurrenceTests.swift
+[47/51] Compiling LockTodoNoteSharedTests SavedLinkTests.swift
+[48/51] Compiling LockTodoNoteSharedTests SmartLockScreenScheduleTests.swift
+[49/51] Compiling LockTodoNoteSharedTests SmartQuickAddParserTests.swift
+[50/53] Emitting module LockTodoNoteSharedPackageTests
+[51/53] Compiling LockTodoNoteSharedPackageTests runner.swift
+[51/53] Write Objects.LinkFileList
+[52/53] Linking LockTodoNoteSharedPackageTests
+Build complete! (178.49s)
+Test Suite 'All tests' started at 2026-12-14 09:14:11.528.
+Test Suite 'All tests' passed at 2026-12-14 09:14:11.538.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.010) seconds
+◇ Test run started.
+↳ Testing Library Version: 1400
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite "Saved links" started.
+◇ Suite "Calendar recurring task projection" started.
+◇ Suite "Card load-time mutations" started.
+◇ Suite PhotoQuickActionTests started.
+◇ Suite "Shared queue transactions" started.
+◇ Suite "Rewarded Ad Pass & unified entitlement" started.
+◇ Suite "Dashboard composition" started.
+◇ Suite "Apple Reminders mirror" started.
+◇ Suite "Card decoding from Flutter JSON" started.
+◇ Suite "Smart Lock Screen schedule" started.
+◇ Suite "Flutter date compatibility" started.
+◇ Suite "Shortcut target resolution" started.
+◇ Suite "Entitlement rules" started.
+◇ Suite "Flutter data migration" started.
+◇ Suite "Advanced repeat" started.
+◇ Suite "Smart Quick Add" started.
+◇ Suite "Review deletion regression" started.
+◇ Suite "Widget publication budget" started.
+◇ Test decodesFlutterLinks() started.
+◇ Test buildsFromASharedURL() started.
+◇ Test ignoresAShareWithNeitherURLNorText() started.
+◇ Test buildsFromSharedTextWithoutAURL() started.
+◇ Test stripsWWWFromTheDisplayedDomain() started.
+◇ Test readsBothTimestampFormatsTheExtensionsProduce() started.
+◇ Test stableIdentityWhenAnotherSeriesIsMaterialized() started.
+◇ Test dailyAppearsEveryFutureDayWithIndependentCompletion() started.
+◇ Test neverInventsPastOccurrencesOrAppleReminderCopies() started.
+◇ Test fallsBackToTheTextWhenNoTitleWasShared() started.
+◇ Test weeklyWeekdaysAndAdvancedRespectTheirRules() started.
+◇ Test quickAddSkipsDuplicateIds() started.
+◇ Test quickCaptureServiceParsesBulletsAndCleansMemo() started.
+◇ Test appliesCompletionByCompositeId() started.
+◇ Test createsTodaysOccurrenceForDailyTodo() started.
+◇ Test doesNotDuplicateAnOccurrenceThatAlreadyExists() started.
+◇ Test roundTripsWithoutLoss() started.
+◇ Test weekdayRecurrenceSkipsTheWeekend() started.
+◇ Test ignoresCompletionForUnknownOrAlreadyDoneItems() started.
+◇ Test rollsUnfinishedTodosOntoToday() started.
+◇ Test leavesTodayAndNonChecklistCardsAlone() started.
+◇ Test sortsNewestFirst() started.
+◇ Test weeklyRecurrenceLandsOnMultiplesOfSevenDays() started.
+◇ Test quickAddMemoUnpinsThePreviousMemo() started.
+◇ Test concurrentCapturesAndAcknowledgementsKeepNewItems() started.
+◇ Test splitsCardThatHasBothFinishedAndUnfinishedWork() started.
+◇ Test completionDeduplicationSurvivesConcurrentWriters() started.
+◇ Test headerShowsTitleAndDayCount() started.
+◇ Test contentStateDecodesPayloadsWithoutNewField() started.
+◇ Test templateIsProAndGatesExpandedFeaturesToPro() started.
+◇ Test goalProgressShowsTapsOrMinutes() started.
+◇ Test configDecodesLenientlyAndCapsAtFour() started.
+◇ Test deletedTodoIsMissing() started.
+◇ Test reminderCountsFromLastRecordAndStopsAtGoal() started.
+◇ Test memoTitleIsCappedAtTwentyCharacters() started.
+◇ Test undoOffersTodaysLatestRecordOnly() started.
+◇ Test pendingCompletionCountsAsDone() started.
+◇ Test repeatingTodoResolvesTodaysOccurrenceOnly() started.
+◇ Test everyTapIsCountedAndYesterdayIsIgnored() started.
+◇ Test marksDaysThatHaveContent() started.
+◇ Test timerElapsedIgnoresPausedTime() started.
+◇ Test buildsWholeWeeksForTheSelectedMonth() started.
+◇ Test resolvesPlainTodoByItemIdAfterRolloverSplit() started.
+◇ Test recordOnlyMemosStayInHistoryWithoutBeingPublished() started.
+◇ Test hiddenPrivacyModeRedactsEveryItem() started.
+◇ Test countsReflectCompletionOnTheSelectedDay() started.
+◇ Test showsOnlyTheSelectedDaysItems() started.
+◇ Test explicitRuleNotesStillDisplayWithoutChangingTheOriginalSelection() started.
+◇ Test togglesHideTodosAndMemosIndependently() started.
+◇ Test activityStateMarksDoneButtonsAndTimer() started.
+◇ Test deletedSeriesDoesNotReturnInPreparedWidgetDay() started.
+◇ Test capsTodosAndTruncatesLongText() started.
+◇ Test ddayIgnoresTimeOfDay() started.
+◇ Test ddaySettingsFlowIntoTheSnapshot() started.
+◇ Test liveActivityStateDropsTheGridButKeepsMarkedDays() started.
+◇ Test projectsUnfinishedWorkOntoTomorrow() started.
+◇ Test overdueAndUndatedAppearTodayAndFutureDatesArePreserved() started.
+◇ Test unselectedMemoCannotBecomeTheFallbackDisplay() started.
+◇ Test preComposesTomorrowSoTheWidgetCanRollOverAtMidnight() started.
+◇ Test hidingCompletedTodosRemovesThemFromTheCard() started.
+◇ Test snapshotSurvivesTheAppGroupRoundTrip() started.
+◇ Test identifiersSurviveCompositeIDs() started.
+◇ Test deletedOrDeselectedCopiesDoNotDeleteNativeData() started.
+◇ Test quickAddMultiLineCreatesMultipleCardsWithCompositeIds() started.
+◇ Test importIsIdempotentAndKeepsNativeCards() started.
+◇ Test decodesFullCardArray() started.
+◇ Test remoteTitleCompletionAndUndoReplaceTheMirror() started.
+◇ Test decodesMemoCard() started.
+◇ Test decodesChecklistCard() started.
+◇ Test roundTripsWithoutLosingFields() started.
+◇ Test rejectsInvalidTimesAndEmptyWeekdays() started.
+◇ Test startInclusiveAndEndExclusive() started.
+◇ Test decodesChecklistItemDetail() started.
+◇ Test filtersMixedCardsAndKeepsRecurringSeries() started.
+◇ Test localTimesSurviveDST() started.
+◇ Test overnightOverlapIncludesFollowingDay() started.
+◇ Test freeDisabledAndMissingProfilesFallBack() started.
+◇ Test computesDdayRelativeToToday(target:expected:) started.
+◇ Test threeSlotsSelectTheRightSavedLayout() started.
+◇ Test completedHistoryIsNotImportedOnFirstConnection() started.
+◇ Test adjacentSlotsDoNotOverlap() started.
+◇ Test localStringMatchesDartFormat() started.
+◇ Test rejectsMalformedInput(_:) started.
+◇ Test roundTripsThroughLocalString() started.
+◇ Test handlesNil() started.
+◇ Test overnightSundayWrapsToMonday() started.
+◇ Test treatsMissingZoneAsLocal() started.
+◇ Test buildsAndReadsDateKeys() started.
+◇ Test calendarGridAlwaysStartsOnSunday() started.
+◇ Test survivesUnexpectedFieldTypes() started.
+◇ Test preservesCodableAndExistingProfileFormat() started.
+◇ Test parsesEveryShapeDartCanEmit(_:) started.
+◇ Test unknownLayoutsFallBackToTheDefault(_:) started.
+◇ Test timelineIncludesBoundariesAndMidnightWithoutPastEntries() started.
+◇ Test memoOnlyTemplatesAlwaysStoreMemos(_:) started.
+◇ Test mixedTemplatesFollowTheExplicitShortcutPreference(_:) started.
+◇ Test corruptCacheFallsBackToFree() started.
+◇ Test temporaryTrialUnlocksTemplatesOnly() started.
+◇ Test freeUnlocksNothing() started.
+◇ Test expiredCacheIsNotPro() started.
+◇ Test lifetimeCacheHasNoExpiry() started.
+◇ Test rejectsUnknownProducts() started.
+◇ Test overnightCarriesTheStartingWeekday() started.
+◇ Test bothYearlySpellingsCount() started.
+◇ Test lifetimeOutranksSubscriptions() started.
+◇ Test cachedEntitlementRoundTrips() started.
+◇ Test createsOnlyDueOccurrenceAndDoesNotDuplicate() started.
+◇ Test proUnlocksEverything() started.
+◇ Test parsesLocalTimestampWithMicroseconds() started.
+◇ Test parsesUTCTimestamp() started.
+◇ Test displayContentChoiceDoesNotChangeTheShortcutTarget() started.
+◇ Test monthlyLastFridayAcrossLeapFebruary() started.
+◇ Test intervalsUseCalendarDaysAcrossDST() started.
+◇ Test tomorrowProjectionUsesAdvancedRule() started.
+◇ Test rejectsInvalidRules() started.
+◇ Test itemRoundTripAndLegacyDecode() started.
+◇ Test multilineDatesAndQueuedRoundTripStayFrozen() started.
+◇ Test selectedWeekdaysAndStartBoundary() started.
+◇ Test explicitDateAndRecurrenceWin() started.
+◇ Test oldCardJSONStillDecodesWithoutNewMetadata() started.
+◇ Test grantPersists24HoursAndSurvivesRelaunch() started.
+◇ Test relativeAndAbsoluteDates() started.
+◇ Test weekdaysSkipTheWeekend() started.
+◇ Test minutesMidnightAndNoon() started.
+◇ Test invalidOrAmbiguousSchedulesAreNotPartiallyApplied() started.
+◇ Test mondayIsTheWeeklyAnchor() started.
+◇ Test todoOnlyTemplatesAlwaysStoreTodos(_:) started.
+◇ Test rolloverDoesNotMoveAWeeklyRuleToTuesday() started.
+◇ Test legacyQueueIsNotReinterpreted() started.
+◇ Test koreanAppointmentExtractsDateTimeAndTitle() started.
+◇ Test deleteEntireSeriesRemovesHistoryAndRules() started.
+◇ Test deleteOnlyOccurrenceSurvivesRestartAndNextRepeatReturns() started.
+◇ Test excludedDateAlsoBlocksStaleIncompleteRollover() started.
+◇ Test ordinaryDeletionPreservesSiblingAndNeverReturns() started.
+◇ Test oldCardOnlyDeletionReproducesReview() started.
+◇ Test stoppingSeriesSurvivesOldSourcesAndFuturePreview() started.
+◇ Test allSupportedRulesHonorStopAndExclusions() started.
+◇ Test deferredRefreshCanRetryAfterTheCoalescingWindow() started.
+◇ Test clockOnlyRepublicationDoesNotInvalidateWidgets() started.
+◇ Test deletionInvalidatesEvenWhenTheInjectedClockIsUnchanged() started.
+◇ Test modeAndFutureSourceChangesInvalidateIdenticalVisibleContent() started.
+◇ Test computesDayKeyFromTargetDateThenCreatedAt() started.
+◇ Test biweeklyUsesFirstSelectedWeekdayNotLocaleWeekNumber() started.
+◇ Test everyThreeDaysCrossesMonthAndYear() started.
+◇ Test englishInputUsesTheSamePipeline() started.
+◇ Test quickAddCreatesTodoCardWithMatchingCompositeId() started.
+◇ Test optOutPreservesTheSentence() started.
+◇ Test timeOnlyRollsForwardButExplicitTodayDoesNot() started.
+✘ Test quickCaptureServiceParsesBulletsAndCleansMemo() recorded an issue at CardMutationsTests.swift:125:9: Expectation failed: (memo → "Hello World  
+Line 2") == ("Hello World\nLine 2" → "Hello World
+Line 2")
+◇ Test case passing 1 argument raw → "" to rejectsMalformedInput(_:) started.
+◇ Test case passing 2 arguments target → "2026-08-25", expected → "D-4" to computesDdayRelativeToToday(target:expected:) started.
+◇ Test case passing 1 argument raw → "   " to rejectsMalformedInput(_:) started.
+◇ Test case passing 1 argument raw → "not-a-date" to rejectsMalformedInput(_:) started.
+◇ Test case passing 2 arguments target → "2026-08-22", expected → "D-1" to computesDdayRelativeToToday(target:expected:) started.
+◇ Test case passing 1 argument raw → "2026/08/21" to rejectsMalformedInput(_:) started.
+◇ Test case passing 2 arguments target → "2026-08-21", expected → "D-Day" to computesDdayRelativeToToday(target:expected:) started.
+◇ Test case passing 1 argument raw → "20260821" to rejectsMalformedInput(_:) started.
+◇ Test case passing 2 arguments target → "2026-08-20", expected → "D+1" to computesDdayRelativeToToday(target:expected:) started.
+◇ Test migratesCardsFromPrefixedKey() started.
+◇ Test case passing 1 argument raw → "2026-08-21T09:42:13.123456" to parsesEveryShapeDartCanEmit(_:) started.
+◇ Test case passing 1 argument raw → "ddayTodo" to unknownLayoutsFallBackToTheDefault(_:) started.
+◇ Test case passing 1 argument raw → "imageDday" to unknownLayoutsFallBackToTheDefault(_:) started.
+◇ Test case passing 1 argument raw → "2026-08-21T09:42:13.123" to parsesEveryShapeDartCanEmit(_:) started.
+◇ Test case passing 1 argument raw → "nonsense" to unknownLayoutsFallBackToTheDefault(_:) started.
+◇ Test case passing 1 argument raw → "2026-08-21T09:42:13" to parsesEveryShapeDartCanEmit(_:) started.
+◇ Test case passing 1 argument raw → "2026-08-21T09:42" to parsesEveryShapeDartCanEmit(_:) started.
+◇ Test case passing 1 argument raw → "2026-08-21 09:42:13.123456" to parsesEveryShapeDartCanEmit(_:) started.
+◇ Test case passing 1 argument raw → "2026-08-21" to parsesEveryShapeDartCanEmit(_:) started.
+◇ Test case passing 1 argument raw → "2026-08-21T09:42:13.123456+09:00" to parsesEveryShapeDartCanEmit(_:) started.
+◇ Test case passing 1 argument raw → "2026-08-21T09:42:13.123456-0500" to parsesEveryShapeDartCanEmit(_:) started.
+◇ Test case passing 2 arguments target → "2026-08-14", expected → "D+7" to computesDdayRelativeToToday(target:expected:) started.
+◇ Test case passing 1 argument template → .dateMemo to memoOnlyTemplatesAlwaysStoreMemos(_:) started.
+◇ Test case passing 1 argument template → .imageMemo to memoOnlyTemplatesAlwaysStoreMemos(_:) started.
+◇ Test case passing 1 argument template → .ddayMemo to memoOnlyTemplatesAlwaysStoreMemos(_:) started.
+◇ Test case passing 1 argument template → .memoTodo to mixedTemplatesFollowTheExplicitShortcutPreference(_:) started.
+◇ Test case passing 1 argument template → .calendarItems to mixedTemplatesFollowTheExplicitShortcutPreference(_:) started.
+◇ Test case passing 1 argument template → .dateTodo to todoOnlyTemplatesAlwaysStoreTodos(_:) started.
+◇ Test case passing 1 argument template → .imageTodo to todoOnlyTemplatesAlwaysStoreTodos(_:) started.
+✔ Test ignoresAShareWithNeitherURLNorText() passed after 0.144 seconds.
+✔ Test fallsBackToTheTextWhenNoTitleWasShared() passed after 0.146 seconds.
+✔ Test decodesFlutterLinks() passed after 0.148 seconds.
+✔ Test buildsFromASharedURL() passed after 0.148 seconds.
+✔ Test createsTodaysOccurrenceForDailyTodo() passed after 0.147 seconds.
+✔ Test doesNotDuplicateAnOccurrenceThatAlreadyExists() passed after 0.147 seconds.
+✔ Test readsBothTimestampFormatsTheExtensionsProduce() passed after 0.148 seconds.
+✔ Test buildsFromSharedTextWithoutAURL() passed after 0.148 seconds.
+✔ Test roundTripsWithoutLoss() passed after 0.147 seconds.
+✔ Test ignoresCompletionForUnknownOrAlreadyDoneItems() passed after 0.147 seconds.
+✔ Test neverInventsPastOccurrencesOrAppleReminderCopies() passed after 0.148 seconds.
+✔ Test rollsUnfinishedTodosOntoToday() passed after 0.147 seconds.
+✔ Test sortsNewestFirst() passed after 0.147 seconds.
+✔ Test quickAddSkipsDuplicateIds() passed after 0.148 seconds.
+✔ Test stableIdentityWhenAnotherSeriesIsMaterialized() passed after 0.148 seconds.
+✔ Test appliesCompletionByCompositeId() passed after 0.148 seconds.
+✔ Test quickAddMemoUnpinsThePreviousMemo() passed after 0.147 seconds.
+✔ Test weeklyRecurrenceLandsOnMultiplesOfSevenDays() passed after 0.147 seconds.
+✔ Test headerShowsTitleAndDayCount() passed after 0.147 seconds.
+✔ Test leavesTodayAndNonChecklistCardsAlone() passed after 0.148 seconds.
+✔ Test goalProgressShowsTapsOrMinutes() passed after 0.147 seconds.
+✔ Test splitsCardThatHasBothFinishedAndUnfinishedWork() passed after 0.147 seconds.
+✔ Test stripsWWWFromTheDisplayedDomain() passed after 0.148 seconds.
+✔ Test deletedTodoIsMissing() passed after 0.147 seconds.
+✔ Test weeklyWeekdaysAndAdvancedRespectTheirRules() passed after 0.148 seconds.
+✔ Test memoTitleIsCappedAtTwentyCharacters() passed after 0.148 seconds.
+✔ Test templateIsProAndGatesExpandedFeaturesToPro() passed after 0.147 seconds.
+✔ Test undoOffersTodaysLatestRecordOnly() passed after 0.148 seconds.
+✔ Test everyTapIsCountedAndYesterdayIsIgnored() passed after 0.147 seconds.
+✔ Test repeatingTodoResolvesTodaysOccurrenceOnly() passed after 0.147 seconds.
+✔ Test timerElapsedIgnoresPausedTime() passed after 0.147 seconds.
+✔ Test reminderCountsFromLastRecordAndStopsAtGoal() passed after 0.147 seconds.
+✔ Test resolvesPlainTodoByItemIdAfterRolloverSplit() passed after 0.147 seconds.
+✘ Test quickCaptureServiceParsesBulletsAndCleansMemo() failed after 0.148 seconds with 1 issue.
+✔ Test configDecodesLenientlyAndCapsAtFour() passed after 0.148 seconds.
+✔ Test dailyAppearsEveryFutureDayWithIndependentCompletion() passed after 0.148 seconds.
+✔ Test contentStateDecodesPayloadsWithoutNewField() passed after 0.148 seconds.
+✔ Test marksDaysThatHaveContent() passed after 0.147 seconds.
+✔ Test hiddenPrivacyModeRedactsEveryItem() passed after 0.147 seconds.
+✔ Test showsOnlyTheSelectedDaysItems() passed after 0.147 seconds.
+✔ Test ddayIgnoresTimeOfDay() passed after 0.147 seconds.
+✔ Test activityStateMarksDoneButtonsAndTimer() passed after 0.147 seconds.
+✔ Test explicitRuleNotesStillDisplayWithoutChangingTheOriginalSelection() passed after 0.147 seconds.
+✔ Test togglesHideTodosAndMemosIndependently() passed after 0.147 seconds.
+✔ Test recordOnlyMemosStayInHistoryWithoutBeingPublished() passed after 0.147 seconds.
+✔ Test overdueAndUndatedAppearTodayAndFutureDatesArePreserved() passed after 0.142 seconds.
+✔ Test countsReflectCompletionOnTheSelectedDay() passed after 0.147 seconds.
+✔ Test buildsWholeWeeksForTheSelectedMonth() passed after 0.147 seconds.
+✔ Test ddaySettingsFlowIntoTheSnapshot() passed after 0.147 seconds.
+✔ Test identifiersSurviveCompositeIDs() passed after 0.142 seconds.
+✔ Test projectsUnfinishedWorkOntoTomorrow() passed after 0.142 seconds.
+✔ Test quickAddMultiLineCreatesMultipleCardsWithCompositeIds() passed after 0.148 seconds.
+✔ Test deletedOrDeselectedCopiesDoNotDeleteNativeData() passed after 0.142 seconds.
+✔ Test importIsIdempotentAndKeepsNativeCards() passed after 0.142 seconds.
+✔ Test decodesFullCardArray() passed after 0.142 seconds.
+✔ Test remoteTitleCompletionAndUndoReplaceTheMirror() passed after 0.142 seconds.
+✔ Test decodesMemoCard() passed after 0.142 seconds.
+✔ Test decodesChecklistCard() passed after 0.142 seconds.
+✔ Test startInclusiveAndEndExclusive() passed after 0.142 seconds.
+✔ Test weekdayRecurrenceSkipsTheWeekend() passed after 0.147 seconds.
+✔ Test hidingCompletedTodosRemovesThemFromTheCard() passed after 0.147 seconds.
+✔ Test filtersMixedCardsAndKeepsRecurringSeries() passed after 0.142 seconds.
+✔ Test decodesChecklistItemDetail() passed after 0.142 seconds.
+✔ Test capsTodosAndTruncatesLongText() passed after 0.148 seconds.
+✔ Test rejectsInvalidTimesAndEmptyWeekdays() passed after 0.142 seconds.
+✔ Test threeSlotsSelectTheRightSavedLayout() passed after 0.142 seconds.
+✔ Test freeDisabledAndMissingProfilesFallBack() passed after 0.142 seconds.
+✔ Test deletedSeriesDoesNotReturnInPreparedWidgetDay() passed after 0.148 seconds.
+✔ Test localTimesSurviveDST() passed after 0.142 seconds.
+✔ Test roundTripsThroughLocalString() passed after 0.142 seconds.
+✔ Test liveActivityStateDropsTheGridButKeepsMarkedDays() passed after 0.149 seconds.
+✔ Test rejectsMalformedInput(_:) with 5 test cases passed after 0.143 seconds.
+✔ Test computesDdayRelativeToToday(target:expected:) with 5 test cases passed after 0.149 seconds.
+✔ Test overnightSundayWrapsToMonday() passed after 0.143 seconds.
+✔ Test treatsMissingZoneAsLocal() passed after 0.143 seconds.
+✔ Test handlesNil() passed after 0.143 seconds.
+✔ Test localStringMatchesDartFormat() passed after 0.143 seconds.
+✔ Test survivesUnexpectedFieldTypes() passed after 0.143 seconds.
+✔ Test preComposesTomorrowSoTheWidgetCanRollOverAtMidnight() passed after 0.149 seconds.
+✔ Test snapshotSurvivesTheAppGroupRoundTrip() passed after 0.144 seconds.
+✔ Test pendingCompletionCountsAsDone() passed after 0.147 seconds.
+✔ Test roundTripsWithoutLosingFields() passed after 0.142 seconds.
+✔ Test unknownLayoutsFallBackToTheDefault(_:) with 3 test cases passed after 0.143 seconds.
+✔ Test timelineIncludesBoundariesAndMidnightWithoutPastEntries() passed after 0.143 seconds.
+✔ Test buildsAndReadsDateKeys() passed after 0.144 seconds.
+✔ Test unselectedMemoCannotBecomeTheFallbackDisplay() passed after 0.145 seconds.
+✔ Test memoOnlyTemplatesAlwaysStoreMemos(_:) with 3 test cases passed after 0.143 seconds.
+✔ Test corruptCacheFallsBackToFree() passed after 0.143 seconds.
+✔ Test temporaryTrialUnlocksTemplatesOnly() passed after 0.144 seconds.
+✔ Test freeUnlocksNothing() passed after 0.145 seconds.
+✔ Test overnightCarriesTheStartingWeekday() passed after 0.146 seconds.
+✔ Test bothYearlySpellingsCount() passed after 0.145 seconds.
+✔ Test lifetimeOutranksSubscriptions() passed after 0.145 seconds.
+✔ Test calendarGridAlwaysStartsOnSunday() passed after 0.152 seconds.
+✔ Test lifetimeCacheHasNoExpiry() passed after 0.145 seconds.
+✔ Test cachedEntitlementRoundTrips() passed after 0.145 seconds.
+✔ Test proUnlocksEverything() passed after 0.145 seconds.
+✔ Test parsesLocalTimestampWithMicroseconds() passed after 0.145 seconds.
+✔ Test rejectsUnknownProducts() passed after 0.146 seconds.
+✔ Test parsesUTCTimestamp() passed after 0.147 seconds.
+✔ Test createsOnlyDueOccurrenceAndDoesNotDuplicate() passed after 0.146 seconds.
+✔ Test displayContentChoiceDoesNotChangeTheShortcutTarget() passed after 0.146 seconds.
+✔ Test monthlyLastFridayAcrossLeapFebruary() passed after 0.146 seconds.
+✔ Test intervalsUseCalendarDaysAcrossDST() passed after 0.146 seconds.
+✔ Test rejectsInvalidRules() passed after 0.146 seconds.
+✔ Test itemRoundTripAndLegacyDecode() passed after 0.146 seconds.
+✔ Test selectedWeekdaysAndStartBoundary() passed after 0.146 seconds.
+✔ Test mixedTemplatesFollowTheExplicitShortcutPreference(_:) with 2 test cases passed after 0.147 seconds.
+✔ Test oldCardJSONStillDecodesWithoutNewMetadata() passed after 0.146 seconds.
+✔ Test tomorrowProjectionUsesAdvancedRule() passed after 0.146 seconds.
+✔ Test expiredCacheIsNotPro() passed after 0.147 seconds.
+✔ Test relativeAndAbsoluteDates() passed after 0.146 seconds.
+✔ Test explicitDateAndRecurrenceWin() passed after 0.146 seconds.
+✔ Test minutesMidnightAndNoon() passed after 0.146 seconds.
+✔ Test mondayIsTheWeeklyAnchor() passed after 0.146 seconds.
+✔ Test multilineDatesAndQueuedRoundTripStayFrozen() passed after 0.146 seconds.
+✔ Test todoOnlyTemplatesAlwaysStoreTodos(_:) with 2 test cases passed after 0.146 seconds.
+✔ Test rolloverDoesNotMoveAWeeklyRuleToTuesday() passed after 0.146 seconds.
+✔ Test koreanAppointmentExtractsDateTimeAndTitle() passed after 0.146 seconds.
+✔ Test deleteOnlyOccurrenceSurvivesRestartAndNextRepeatReturns() passed after 0.146 seconds.
+✔ Test deleteEntireSeriesRemovesHistoryAndRules() passed after 0.146 seconds.
+✔ Test legacyQueueIsNotReinterpreted() passed after 0.146 seconds.
+✔ Test weekdaysSkipTheWeekend() passed after 0.147 seconds.
+✔ Test oldCardOnlyDeletionReproducesReview() passed after 0.146 seconds.
+✔ Test ordinaryDeletionPreservesSiblingAndNeverReturns() passed after 0.146 seconds.
+✔ Test stoppingSeriesSurvivesOldSourcesAndFuturePreview() passed after 0.146 seconds.
+✔ Test excludedDateAlsoBlocksStaleIncompleteRollover() passed after 0.146 seconds.
+✔ Test deletionInvalidatesEvenWhenTheInjectedClockIsUnchanged() passed after 0.146 seconds.
+✔ Test modeAndFutureSourceChangesInvalidateIdenticalVisibleContent() passed after 0.146 seconds.
+✔ Test invalidOrAmbiguousSchedulesAreNotPartiallyApplied() passed after 0.147 seconds.
+✔ Test deferredRefreshCanRetryAfterTheCoalescingWindow() passed after 0.147 seconds.
+✔ Test biweeklyUsesFirstSelectedWeekdayNotLocaleWeekNumber() passed after 0.146 seconds.
+✔ Test everyThreeDaysCrossesMonthAndYear() passed after 0.147 seconds.
+✔ Test englishInputUsesTheSamePipeline() passed after 0.147 seconds.
+✔ Test quickAddCreatesTodoCardWithMatchingCompositeId() passed after 0.145 seconds.
+✔ Test optOutPreservesTheSentence() passed after 0.145 seconds.
+✔ Test timeOnlyRollsForwardButExplicitTodayDoesNot() passed after 0.145 seconds.
+✔ Test computesDayKeyFromTargetDateThenCreatedAt() passed after 0.148 seconds.
+✔ Test clockOnlyRepublicationDoesNotInvalidateWidgets() passed after 0.147 seconds.
+✔ Test overnightOverlapIncludesFollowingDay() passed after 0.148 seconds.
+✔ Test preservesCodableAndExistingProfileFormat() passed after 0.148 seconds.
+✔ Suite "Saved links" passed after 0.158 seconds.
+✔ Suite "Calendar recurring task projection" passed after 0.158 seconds.
+✔ Suite PhotoQuickActionTests passed after 0.158 seconds.
+✔ Suite "Dashboard composition" passed after 0.158 seconds.
+✘ Suite "Card load-time mutations" failed after 0.158 seconds with 1 issue.
+✔ Suite "Card decoding from Flutter JSON" passed after 0.158 seconds.
+✔ Suite "Shortcut target resolution" passed after 0.158 seconds.
+✔ Suite "Advanced repeat" passed after 0.158 seconds.
+✔ Suite "Entitlement rules" passed after 0.158 seconds.
+✔ Suite "Smart Quick Add" passed after 0.158 seconds.
+✔ Suite "Widget publication budget" passed after 0.158 seconds.
+✔ Test parsesEveryShapeDartCanEmit(_:) with 8 test cases passed after 0.149 seconds.
+✔ Suite "Flutter date compatibility" passed after 0.159 seconds.
+✔ Test completedHistoryIsNotImportedOnFirstConnection() passed after 0.143 seconds.
+✔ Suite "Apple Reminders mirror" passed after 0.159 seconds.
+✔ Test adjacentSlotsDoNotOverlap() passed after 0.167 seconds.
+✔ Suite "Smart Lock Screen schedule" passed after 0.176 seconds.
+✔ Test grantPersists24HoursAndSurvivesRelaunch() passed after 0.172 seconds.
+◇ Test duplicateTokenAndActiveStackingAreRejected() started.
+✔ Test duplicateTokenAndActiveStackingAreRejected() passed after 0.018 seconds.
+◇ Test unlimitedRenewalsWorkAfterExpiryAndMarkIsRenewal() started.
+✔ Test migratesCardsFromPrefixedKey() passed after 0.101 seconds.
+◇ Test ignoresUnprefixedKeys() started.
+✔ Test completionDeduplicationSurvivesConcurrentWriters() passed after 0.204 seconds.
+✔ Test ignoresUnprefixedKeys() passed after 0.011 seconds.
+◇ Test copiesSettingsAndFlags() started.
+✔ Test allSupportedRulesHonorStopAndExclusions() passed after 0.205 seconds.
+✔ Suite "Review deletion regression" passed after 0.215 seconds.
+✔ Test concurrentCapturesAndAcknowledgementsKeepNewItems() passed after 0.215 seconds.
+✔ Suite "Shared queue transactions" passed after 0.218 seconds.
+✔ Test unlimitedRenewalsWorkAfterExpiryAndMarkIsRenewal() passed after 0.026 seconds.
+◇ Test backwardWallClockManipulationCannotExtendPass() started.
+✔ Test copiesSettingsAndFlags() passed after 0.015 seconds.
+◇ Test preservesOriginalFlutterKeys() started.
+✔ Test backwardWallClockManipulationCannotExtendPass() passed after 0.006 seconds.
+◇ Test highWaterWallClockSurvivesRebootAndBlocksRewindAfterExpiry() started.
+✔ Test preservesOriginalFlutterKeys() passed after 0.011 seconds.
+◇ Test runsOnlyOnce() started.
+✔ Test highWaterWallClockSurvivesRebootAndBlocksRewindAfterExpiry() passed after 0.010 seconds.
+◇ Test expirationReportingFiresOncePerGrant() started.
+✔ Test expirationReportingFiresOncePerGrant() passed after 0.005 seconds.
+◇ Test adPassUnlocksProFeaturesWithoutRemovingAds() started.
+✔ Test runsOnlyOnce() passed after 0.009 seconds.
+◇ Test doesNotOverwriteLaterEditsOnSecondLaunch() started.
+✔ Test adPassUnlocksProFeaturesWithoutRemovingAds() passed after 0.011 seconds.
+◇ Test paidProTakesPriorityOverActiveAdPassAndRemovesAllAds() started.
+✔ Test doesNotOverwriteLaterEditsOnSecondLaunch() passed after 0.018 seconds.
+◇ Test failsWithoutCommittingVersionWhenJSONIsCorrupt() started.
+✔ Test paidProTakesPriorityOverActiveAdPassAndRemovesAllAds() passed after 0.018 seconds.
+◇ Test legacyStarterTrialRemainsAdFreeUntilItsStoredExpiry() started.
+✔ Test failsWithoutCommittingVersionWhenJSONIsCorrupt() passed after 0.015 seconds.
+◇ Test retrySucceedsAfterTransientFailure() started.
+✔ Test legacyStarterTrialRemainsAdFreeUntilItsStoredExpiry() passed after 0.005 seconds.
+◇ Test photoQuickActionProjectsOneInstantButtonWhenFreeAndRestoresAllOnPro() started.
+✔ Test photoQuickActionProjectsOneInstantButtonWhenFreeAndRestoresAllOnPro() passed after 0.001 seconds.
+◇ Test proSettingsPreservationStoreRoundTripsWithoutLosingUserPreferences() started.
+✔ Test proSettingsPreservationStoreRoundTripsWithoutLosingUserPreferences() passed after 0.007 seconds.
+◇ Test smartLockScreenScheduleHonorsActiveAdPassAndFallsBackOnExpiry() started.
+✔ Test retrySucceedsAfterTransientFailure() passed after 0.012 seconds.
+◇ Test failsWhenACardCannotBeCounted() started.
+✔ Test smartLockScreenScheduleHonorsActiveAdPassAndFallsBackOnExpiry() passed after 0.004 seconds.
+◇ Test buildConfigurationDurationIs60sInDebugAnd24hInRelease() started.
+✔ Test buildConfigurationDurationIs60sInDebugAnd24hInRelease() passed after 0.001 seconds.
+◇ Test templateAUnlockDoesNotUnlockTemplateBOrOtherProFeatures() started.
+✔ Test failsWhenACardCannotBeCounted() passed after 0.006 seconds.
+◇ Test stampsVersionForAFreshInstall() started.
+✔ Test templateAUnlockDoesNotUnlockTemplateBOrOtherProFeatures() passed after 0.005 seconds.
+◇ Test templateAAndBHaveIndependentPassesExpiryAndUnlimitedRenewals() started.
+✔ Test stampsVersionForAFreshInstall() passed after 0.012 seconds.
+◇ Test migratesOnboardingOnlyInstallWithNoCards() started.
+✔ Test templateAAndBHaveIndependentPassesExpiryAndUnlimitedRenewals() passed after 0.014 seconds.
+◇ Test photoQuickActionsTemplatePassUnlocksOnlyPhotoQuickActionsAndPreservesDataOnExpiry() started.
+✔ Test photoQuickActionsTemplatePassUnlocksOnlyPhotoQuickActionsAndPreservesDataOnExpiry() passed after 0.009 seconds.
+✔ Suite "Rewarded Ad Pass & unified entitlement" passed after 0.326 seconds.
+✔ Test migratesOnboardingOnlyInstallWithNoCards() passed after 0.011 seconds.
+◇ Test dropsAbandonedKoreanSeedTemplates() started.
+✔ Test dropsAbandonedKoreanSeedTemplates() passed after 0.014 seconds.
+◇ Test keepsAUserEditedCardThatMerelyLooksLikeASeed() started.
+✔ Test keepsAUserEditedCardThatMerelyLooksLikeASeed() passed after 0.006 seconds.
+◇ Test foldsTheTwoShortcutCountersKeepingTheHigher() started.
+✔ Test foldsTheTwoShortcutCountersKeepingTheHigher() passed after 0.009 seconds.
+◇ Test ignoresAStaleShortcutCounterFromAnEarlierDay() started.
+✔ Test ignoresAStaleShortcutCounterFromAnEarlierDay() passed after 0.006 seconds.
+✔ Suite "Flutter data migration" passed after 0.364 seconds.
+✘ Test run with 178 tests in 18 suites failed after 0.365 seconds with 1 issue.

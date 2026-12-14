@@ -1,0 +1,10 @@
+Linking with actual SDK products before embed stubs: 62 Debug app objects with ['GoogleAppMeasurement', 'LockTodoNoteShared_7DB5E12DCF85731E_PackageProduct', 'FirebaseAnalytics', 'GoogleAdsOnDeviceConversion', 'UnityAds', 'GoogleMobileAds', 'UnityAdapter', 'FBAudienceNetwork', 'UserMessagingPlatform', 'MetaAdapter', 'GoogleAppMeasurementIdentitySupport']
+/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T/locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app: replacing existing signature
+/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T/locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app: internal error in Code Signing subsystem
+Traceback (most recent call last):
+  File "<stdin>", line 6, in <module>
+  File "<string>", line 40, in <module>
+  File "/Library/Frameworks/Python.framework/Versions/3.14/lib/python3.14/subprocess.py", line 578, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['codesign', '--force', '--sign', '-', '--entitlements', '/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T/locktodonote-qa-20261214/Build/Intermediates.noindex/LockTodoNote.build/Debug-iphonesimulator/LockTodoNote.build/LockTodoNote.app-Simulated.xcent', '--generate-entitlement-der', '/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T/locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app']' returned non-zero exit status 1.

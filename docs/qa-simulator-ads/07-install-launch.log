@@ -1,0 +1,28 @@
++zsh:6> codesign --verify --deep /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app
+/var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app: code has no resources but signature indicates they must be present
++zsh:5> codesign --verify --deep /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app
++zsh:6> rg 'ca-app-pub-3940256099942544/(2435281174|4411468910|5575463023|1712485313)'
++zsh:6> strings /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app/LockTodoNote
++zsh:6> sort -u
+ca-app-pub-3940256099942544/1712485313
+ca-app-pub-3940256099942544/2435281174
+ca-app-pub-3940256099942544/4411468910
+ca-app-pub-3940256099942544/5575463023
++zsh:7> xcrun simctl uninstall booted com.namslab.glancecard
++zsh:8> xcrun simctl install booted /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app
++zsh:9> xcrun simctl launch '--stdout=/Users/nam/projects/ios/locktodonote/docs/qa-simulator-ads/07-app-stdout.log' '--stderr=/Users/nam/projects/ios/locktodonote/docs/qa-simulator-ads/07-app-stderr.log' booted com.namslab.glancecard -FIRDebugEnabled -FIRAnalyticsVerboseLoggingEnabled
+An error was encountered processing the command (domain=FBSOpenApplicationServiceErrorDomain, code=1):
+Simulator device failed to launch com.namslab.glancecard.
+The request was denied by service delegate (SBMainWorkspace).
+Underlying error (domain=FBSOpenApplicationServiceErrorDomain, code=1):
+	The request to open "com.namslab.glancecard" failed.
+	The request was denied by service delegate (SBMainWorkspace).
++zsh:24> xcrun simctl install booted /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T//locktodonote-qa-20261214/Build/Products/Debug-iphonesimulator/LockTodoNote.app
++zsh:25> xcrun simctl launch '--stdout=/Users/nam/projects/ios/locktodonote/docs/qa-simulator-ads/07-app-stdout.log' '--stderr=/Users/nam/projects/ios/locktodonote/docs/qa-simulator-ads/07-app-stderr.log' booted com.namslab.glancecard -FIRDebugEnabled -FIRAnalyticsVerboseLoggingEnabled
+com.namslab.glancecard: 87771
+2026-12-14 09:48:04 KST
+com.namslab.glancecard: 87771
+2026-12-14 09:49:08 KST
+com.namslab.glancecard: 87771
+2026-12-14 09:50:02 KST
+com.namslab.glancecard: 87771

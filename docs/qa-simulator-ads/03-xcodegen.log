@@ -1,0 +1,12 @@
+⚙️  Generating plists...
+⚙️  Generating project...
+⚙️  Writing project...
+Created project at /var/folders/jr/kx6q4lks06g1nqtwq2dlfp7w0000gn/T/locktodonote-qa-generated-20261214/LockTodoNote.xcodeproj
+11:		0863921625AEF35652271E9B /* UnityAdapterTarget in Frameworks */ = {isa = PBXBuildFile; productRef = 107609E0F1A54CBFBD6F5BB8 /* UnityAdapterTarget */; };
+27:		2B354FAFAEDC0003DCD329CB /* UnityAds in Frameworks */ = {isa = PBXBuildFile; productRef = 73393AD7451734B05010CE7A /* UnityAds */; };
+58:		63853C3EB6625EAB7FE3BF5A /* AnchoredAdaptiveBannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E416300132A7B13D0D099B7A /* AnchoredAdaptiveBannerView.swift */; };
+259:		E416300132A7B13D0D099B7A /* AnchoredAdaptiveBannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnchoredAdaptiveBannerView.swift; sourceTree = "<group>"; };
+290:				0863921625AEF35652271E9B /* UnityAdapterTarget in Frameworks */,
+291:				2B354FAFAEDC0003DCD329CB /* UnityAds in Frameworks */,
+584:				E416300132A7B13D0D099B7A /* AnchoredAdaptiveBannerView.swift */,
+993:				63853C3EB6625EAB7FE3BF5A /* AnchoredAdaptiveBannerView.swift in Sources */,

@@ -63,6 +63,30 @@ public struct DashboardComposer: Sendable {
         self.localeIdentifier = localeIdentifier
     }
 
+    private func routineRows(items: [DashboardTodoItem], cards: [Card], endingOn day: Date) -> [DashboardTodoItem] {
+        var series: [String: String] = [:]
+        var history: [String: Int] = [:]
+        let start = calendar.date(byAdding: .day, value: -6, to: day) ?? day
+        for card in cards where card.type == .checklist {
+            let date = card.day(calendar: calendar)
+            guard date >= start && date <= day else { continue }
+            for item in card.checklistItems where item.hasRecurrence {
+                let key = item.effectiveRecurrenceId
+                if date == day {
+                    series["\(card.id):\(item.id)"] = key
+                } else if item.isDone, let offset = calendar.dateComponents([.day], from: start, to: date).day {
+                    history[key, default: 0] |= 1 << offset
+                }
+            }
+        }
+        return items.compactMap { row in
+            guard let key = series[row.id] else { return nil }
+            var result = row
+            result.routineHistory = history[key] ?? 0
+            return result
+        }
+    }
+
     public func compose(
         cards: [Card],
         selectedDate: Date? = nil,
@@ -81,7 +105,11 @@ public struct DashboardComposer: Sendable {
         let selected = calendarDays.first { $0.id == FlutterDate.dateKey(selectedDay, calendar: calendar) }
 
         let memoCard = settings.showMemos ? selectMemoCard(cards) : nil
-        let todoItems = settings.showTodos ? (selected?.todoItems ?? []) : []
+        let isRoutine = settings.template == .weeklyRoutine
+        var todoItems = settings.showTodos ? (selected?.todoItems ?? []) : []
+        if isRoutine, privacyMode == .full, settings.showTodos {
+            todoItems = routineRows(items: todoItems, cards: cards, endingOn: selectedDay)
+        }
         let memoItems = settings.showMemos ? (selected?.memoItems ?? []) : []
         // Recording a memo is not consent to display it. Keep the calendar's
         // complete history/counts, but publish only the selected display notes.
@@ -120,6 +148,7 @@ public struct DashboardComposer: Sendable {
         let selectedItems = cards
             .filter { $0.type == .checklist && $0.day(calendar: calendar) == selectedDay }
             .flatMap(\.checklistItems)
+            .filter { !isRoutine || $0.hasRecurrence }
         let doneCount = selectedItems.filter(\.isDone).count
 
         let countdownCard = cards.first {
@@ -166,14 +195,14 @@ public struct DashboardComposer: Sendable {
             todayText: privacyMode == .full
                 ? shortText(memoCard?.displayText(strings: strings.privacyStrings), maxLength: 54)
                 : nil,
-            todoItems: Array(visibleTodos.prefix(5)),
+            todoItems: Array(visibleTodos.prefix(isRoutine ? 3 : 5)),
             doneCount: doneCount,
             totalCount: selectedItems.count,
             lockScreenLayout: settings.template.rawValue,
             imageFileName: settings.activeImageFileName,
             showTodosOnLockScreen: settings.showTodos,
             showMemosOnLockScreen: settings.showMemos,
-            showCompletedTodosOnLockScreen: settings.showCompletedTodos,
+            showCompletedTodosOnLockScreen: isRoutine || settings.showCompletedTodos,
             textFontWeight: settings.textFontWeight,
             textScale: settings.textScale,
             countdownTitle: privacyMode == .full || privacyMode == .titleOnly
@@ -244,7 +273,8 @@ public struct DashboardComposer: Sendable {
         var todoItems: [DashboardTodoItem] = []
         if settings.showTodos {
             for card in dayCards where card.type == .checklist {
-                for item in card.checklistItems where settings.showCompletedTodos || !item.isDone {
+                for item in card.checklistItems where settings.showCompletedTodos || !item.isDone
+                    || (settings.template == .weeklyRoutine && item.hasRecurrence) {
                     todoItems.append(
                         DashboardTodoItem(
                             id: "\(card.id):\(item.id)",

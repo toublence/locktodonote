@@ -6,22 +6,28 @@ public struct DashboardTodoItem: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var text: String
     public var isDone: Bool
+    /// Previous six calendar days, oldest first. The seventh day uses isDone.
+    public var routineHistory: Int?
 
-    public init(id: String, text: String, isDone: Bool = false) {
+    public init(id: String, text: String, isDone: Bool = false, routineHistory: Int? = nil) {
         self.id = id
         self.text = text
         self.isDone = isDone
+        self.routineHistory = routineHistory
     }
 
     public init?(dictionary: [String: Any]) {
         guard let id = dictionary["id"] as? String ?? dictionary["text"] as? String else { return nil }
         self.id = id
         self.text = dictionary["text"] as? String ?? ""
+        self.routineHistory = dictionary["routineHistory"] as? Int
         self.isDone = dictionary["isDone"] as? Bool ?? false
     }
 
     public var dictionary: [String: Any] {
-        ["id": id, "text": text, "isDone": isDone]
+        var result: [String: Any] = ["id": id, "text": text, "isDone": isDone]
+        if let routineHistory { result["routineHistory"] = routineHistory }
+        return result
     }
 }
 

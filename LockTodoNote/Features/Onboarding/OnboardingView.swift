@@ -12,7 +12,7 @@ struct OnboardingView: View {
     @EnvironmentObject private var liveActivity: LiveActivityService
     @Environment(\.palette) private var palette
 
-    let onFinish: () -> Void
+    let onFinish: (_ skipped: Bool) -> Void
 
     @State private var step: Step = .firstTodo
     @State private var todoText = ""
@@ -87,7 +87,7 @@ struct OnboardingView: View {
             Spacer()
             Button(appString(localized: "onboarding.skip", defaultValue: "Skip")) {
                 analytics.onboardingComplete(skipped: true)
-                onFinish()
+                onFinish(true)
             }
             .font(.subheadline)
             .foregroundStyle(palette.textSecondary)
@@ -175,7 +175,7 @@ struct OnboardingView: View {
             if step == .activate && !activationSucceeded {
                 Button(appString(localized: "onboarding.later", defaultValue: "Maybe later")) {
                     analytics.onboardingComplete(skipped: false)
-                    onFinish()
+                    onFinish(false)
                 }
                 .font(.subheadline)
                 .foregroundStyle(palette.textSecondary)
@@ -217,7 +217,7 @@ struct OnboardingView: View {
         case .activate:
             if activationSucceeded {
                 analytics.onboardingComplete(skipped: false)
-                onFinish()
+                onFinish(false)
             } else {
                 Task { await activate() }
             }

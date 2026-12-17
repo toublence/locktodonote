@@ -37,13 +37,14 @@ struct PaywallView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 18) {
                     header
                     previewCard
+                    trialTimelineCard
+                    productList
                     paidProAdFreeCallout
                     benefits
-                    productList
-                    if !purchases.hasPaidEntitlement && !purchases.hasStarterTrial {
+                    if !purchases.hasPaidEntitlement && !purchases.hasStarterTrial && source != "onboarding_complete" {
                         rewardedAdPassSection
                     }
                     footer
@@ -192,14 +193,14 @@ struct PaywallView: View {
         if let preview {
             DashboardPreviewCard(
                 snapshot: preview.snapshot,
-                height: 184,
+                height: 176,
                 previewImageData: preview.imageData
             )
         } else if source.hasPrefix("photo_") {
             PhotoQuickActionsPreview(state: Self.photoQuickSampleState)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
-                .frame(height: 152)
+                .frame(height: 148)
                 .background(Color.black.opacity(0.84), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 22, style: .continuous)
@@ -208,8 +209,83 @@ struct PaywallView: View {
         } else {
             DashboardPreviewCard(
                 snapshot: dashboard.currentSnapshot(),
-                height: 156
+                height: 148
             )
+        }
+    }
+
+    @ViewBuilder
+    private var trialTimelineCard: some View {
+        if let product = selectedProduct,
+           purchases.isEligibleForFreeTrial(product),
+           let period = purchases.freeTrial(for: product) {
+            let trialLabel = "\(period.value)\(periodUnit(period.unit))"
+            let trialLabelEn = "\(period.value)-\(periodUnit(period.unit))"
+            let billingLine: String = {
+                if ProductIdentifiers.isYearly(product.id) {
+                    return bilingualString(
+                        korean: "연 \(product.displayPrice) 자동 갱신 · Apple 계정 설정에서 언제든 취소",
+                        english: "Billed at \(product.displayPrice)/year · Cancel anytime in Settings"
+                    )
+                }
+                if product.id == ProductIdentifiers.monthly {
+                    return bilingualString(
+                        korean: "월 \(product.displayPrice) 자동 갱신 · Apple 계정 설정에서 언제든 취소",
+                        english: "Billed at \(product.displayPrice)/month · Cancel anytime in Settings"
+                    )
+                }
+                return product.displayPrice
+            }()
+
+            VStack(alignment: .leading, spacing: 12) {
+                Text(bilingualString(
+                    korean: "무료 체험 진행 방식",
+                    english: "How your free trial works"
+                ))
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(palette.textPrimary)
+
+                VStack(alignment: .leading, spacing: 10) {
+                    TrialTimelineStep(
+                        icon: "lock.open.fill",
+                        tint: palette.accent,
+                        title: bilingualString(korean: "오늘: 결제 금액 없음", english: "Today: No payment"),
+                        detail: bilingualString(
+                            korean: "모든 Pro 잠금화면·자동화·광고 제거를 즉시 사용해요.",
+                            english: "Unlock all Pro Lock Screen templates, automation, and ad-free access right away."
+                        ),
+                        showsConnector: true
+                    )
+                    TrialTimelineStep(
+                        icon: "bell.badge.fill",
+                        tint: palette.success,
+                        title: bilingualString(korean: "체험 기간 중 언제든 취소", english: "Cancel anytime during trial"),
+                        detail: bilingualString(
+                            korean: "마음에 들지 않으면 종료 24시간 전까지 무료로 해지할 수 있어요.",
+                            english: "Cancel at least 24 hours before the trial ends and you won't be charged."
+                        ),
+                        showsConnector: true
+                    )
+                    TrialTimelineStep(
+                        icon: "checkmark.seal.fill",
+                        tint: palette.textSecondary,
+                        title: bilingualString(
+                            korean: "\(trialLabel) 후 자동 갱신",
+                            english: "After \(trialLabelEn) trial"
+                        ),
+                        detail: billingLine,
+                        showsConnector: false
+                    )
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(palette.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(palette.border, lineWidth: 1)
+            )
+            .accessibilityIdentifier("paywall.trialTimeline")
         }
     }
 
@@ -235,6 +311,16 @@ struct PaywallView: View {
     }
 
     private var purchaseContext: (title: String, detail: String, icon: String) {
+        if source == "onboarding_complete" {
+            return (
+                bilingualString(korean: "잠금화면을 나만의 대시보드로", english: "Unlock your full Lock Screen"),
+                bilingualString(
+                    korean: "사진·D-Day·포토 퀵 액션·미리알림 연동과 광고 없는 깔끔한 경험을 시작해 보세요.",
+                    english: "Get photo & D-Day layouts, Photo Quick Actions, Apple Reminders sync, and a completely ad-free experience."
+                ),
+                "sparkles"
+            )
+        }
         if source == "starter_trial_ended" {
             return (
                 bilingualString(korean: "무료 체험이 끝났어요", english: "Your free trial has ended"),
@@ -346,6 +432,16 @@ struct PaywallView: View {
             )
         }
         if let template = preview?.template {
+            if template == .focusProgress {
+                return (
+                    bilingualString(korean: "잠금화면에서 오늘 진행률을 100%로 채우세요", english: "Fill your daily Focus Ring right on the Lock Screen"),
+                    bilingualString(
+                        korean: "오늘 핵심 할 일을 체크할 때마다 진행률 링이 실시간으로 채워집니다. Pro 전용 템플릿으로 광고 없이 집중하세요.",
+                        english: "Watch your progress ring fill up as you complete today's top tasks. Exclusive to Pro with zero ads."
+                    ),
+                    "target"
+                )
+            }
             if template.usesImage {
                 return (
                     bilingualString(korean: "내 사진과 기록을 잠금화면에 표시하세요", english: "Keep your photo and notes on the Lock Screen"),
@@ -901,15 +997,15 @@ struct PaywallView: View {
         guard let product = selectedProduct else { return nil }
         if purchases.isEligibleForFreeTrial(product) {
             if ProductIdentifiers.isYearly(product.id) {
-                return String(
-                    format: appString(localized: "paywall.afterTrialYearly", defaultValue: "Then %@/year, cancel anytime"),
-                    product.displayPrice
+                return bilingualString(
+                    korean: "오늘 결제 없음 · 이후 연 \(product.displayPrice), 언제든 취소",
+                    english: "No payment today · Then \(product.displayPrice)/year, cancel anytime"
                 )
             }
             if product.id == ProductIdentifiers.monthly {
-                return String(
-                    format: appString(localized: "paywall.afterTrialMonthly", defaultValue: "Then %@/month, cancel anytime"),
-                    product.displayPrice
+                return bilingualString(
+                    korean: "오늘 결제 없음 · 이후 월 \(product.displayPrice), 언제든 취소",
+                    english: "No payment today · Then \(product.displayPrice)/month, cancel anytime"
                 )
             }
         }
@@ -957,6 +1053,44 @@ struct PaywallView: View {
             title: appString(localized: "paywall.sampleRoutineTitle", defaultValue: "Daily routine"),
             anchorDate: nil
         )
+    }
+}
+
+private struct TrialTimelineStep: View {
+    let icon: String
+    let tint: Color
+    let title: String
+    let detail: String
+    let showsConnector: Bool
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(tint)
+                    .frame(width: 24, height: 24)
+                    .background(tint.opacity(0.14), in: Circle())
+                if showsConnector {
+                    Rectangle()
+                        .fill(palette.border)
+                        .frame(width: 2, height: 18)
+                }
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(palette.textPrimary)
+                Text(detail)
+                    .font(.caption2)
+                    .foregroundStyle(palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

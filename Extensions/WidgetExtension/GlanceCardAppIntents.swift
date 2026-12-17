@@ -581,13 +581,16 @@ enum ShortcutSupport {
     static func completeTodo(_ todoId: String, in payload: inout [String: Any]) {
         let before = remainingCount(payload["todoItems"])
 
-        // A completed item should leave the glance surface immediately. The
-        // authoritative card still keeps its completion state for app history.
-        payload["todoItems"] = remove(todoId, from: payload["todoItems"])
+        let keepRoutine = payload["lockScreenLayout"] as? String == LockScreenTemplate.weeklyRoutine.rawValue
+        payload["todoItems"] = keepRoutine
+            ? markDone(todoId, in: payload["todoItems"])
+            : remove(todoId, from: payload["todoItems"])
 
         var days = payload["calendarDays"] as? [[String: Any]] ?? []
         for index in days.indices {
-            days[index]["todoItems"] = remove(todoId, from: days[index]["todoItems"])
+            days[index]["todoItems"] = keepRoutine
+                ? markDone(todoId, in: days[index]["todoItems"])
+                : remove(todoId, from: days[index]["todoItems"])
             let todos = days[index]["todoItems"] as? [[String: Any]] ?? []
             let memos = days[index]["memoItems"] as? [[String: Any]] ?? []
             days[index]["hasItems"] = !todos.isEmpty || !memos.isEmpty
@@ -616,7 +619,8 @@ enum ShortcutSupport {
         payload["doneCount"] = todos.filter { $0["isDone"] as? Bool ?? false }.count
 
         if payload["showTodosOnLockScreen"] as? Bool ?? true {
-            let showCompleted = payload["showCompletedTodosOnLockScreen"] as? Bool ?? true
+            let showCompleted = payload["lockScreenLayout"] as? String == LockScreenTemplate.weeklyRoutine.rawValue
+                || (payload["showCompletedTodosOnLockScreen"] as? Bool ?? true)
             payload["todoItems"] = showCompleted ? todos : todos.filter { !($0["isDone"] as? Bool ?? false) }
         } else {
             payload["todoItems"] = []

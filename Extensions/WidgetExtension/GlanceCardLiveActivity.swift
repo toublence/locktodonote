@@ -212,9 +212,141 @@ private struct GlanceDashboardActivityView: View {
       )
     case "photoQuickActions":
       PhotoQuickActionsLayout(state: state)
+    case "weeklyRoutine":
+      WeeklyRoutineBoard(state: state) { item, row in
+        if #available(iOSApplicationExtension 17.0, *), !item.isDone, item.routineHistory != nil {
+          Button(intent: ToggleTodoIntent(todoId: item.id, source: "live_activity")) { row }
+            .buttonStyle(.plain)
+        } else {
+          row
+        }
+      }
+    case "focusProgress":
+      RatioColumns(
+        leadingRatio: 0.36,
+        minLeadingWidth: 102,
+        maxLeadingWidth: 192,
+        leading: FocusProgressColumn(state: state),
+        trailing: TodoColumn(state: state)
+      )
+    case "dailyMantra":
+      RatioColumns(
+        leadingRatio: 0.45,
+        minLeadingWidth: 120,
+        maxLeadingWidth: 230,
+        leading: DailyMantraColumn(state: state),
+        trailing: TodoColumn(state: state)
+      )
     default:
       CalendarItemsLayout(state: state)
     }
+  }
+}
+
+@available(iOSApplicationExtension 16.1, *)
+private struct FocusProgressColumn: View {
+  let state: GlanceDashboardAttributes.ContentState
+
+  private var total: Int { max(state.totalCount, state.todoItems.count) }
+  private var done: Int {
+    min(max(state.doneCount, state.todoItems.filter(\.isDone).count), total)
+  }
+  private var remaining: Int { max(total - done, 0) }
+  private var allDone: Bool { total > 0 && done >= total }
+  private var progress: Double {
+    guard total > 0 else { return 0 }
+    return min(max(Double(done) / Double(total), 0), 1)
+  }
+  private var percent: Int { Int((progress * 100).rounded()) }
+  private var ringGradient: LinearGradient {
+    allDone
+      ? LinearGradient(colors: [Color.mint, Color.green], startPoint: .topLeading, endPoint: .bottomTrailing)
+      : LinearGradient(
+        colors: [Color(red: 0.30, green: 0.66, blue: 1.0), Color(red: 0.18, green: 0.48, blue: 0.96)],
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
+      )
+  }
+
+  var body: some View {
+    VStack(spacing: 7) {
+      ZStack {
+        Circle()
+          .fill(Color.white.opacity(0.05))
+        Circle()
+          .stroke(Color.white.opacity(0.14), lineWidth: 8)
+        Circle()
+          .trim(from: 0, to: progress)
+          .stroke(ringGradient, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+          .rotationEffect(.degrees(-90))
+        VStack(spacing: 1) {
+          Text("\(percent)%")
+            .font(.system(size: 17, weight: .heavy, design: .rounded))
+            .foregroundColor(.white)
+            .monospacedDigit()
+          Text("\(done)/\(total)")
+            .font(.system(size: 10, weight: .semibold, design: .rounded))
+            .foregroundColor(.white.opacity(0.68))
+            .monospacedDigit()
+        }
+      }
+      .frame(width: 72, height: 72)
+
+      Text(allDone ? "✓ DONE" : "\(remaining) left")
+        .font(.system(size: 10, weight: .bold, design: .rounded))
+        .foregroundColor(allDone ? .green : .white.opacity(0.75))
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(
+          (allDone ? Color.green.opacity(0.18) : Color.white.opacity(0.10)),
+          in: Capsule()
+        )
+        .lineLimit(1)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+  }
+}
+
+@available(iOSApplicationExtension 16.1, *)
+private struct DailyMantraColumn: View {
+  let state: GlanceDashboardAttributes.ContentState
+
+  private var mantra: String {
+    let candidates = [state.memoText, state.memoItems.first?.bodyPreview, state.memoItems.first?.title]
+    for candidate in candidates {
+      if let text = candidate?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
+        return text
+      }
+    }
+    return "Small daily steps build extraordinary results."
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack(spacing: 5) {
+        Image(systemName: "quote.opening")
+          .font(.system(size: 9, weight: .bold))
+          .foregroundColor(Color(red: 0.30, green: 0.66, blue: 1.0))
+        Text("DAILY MANTRA")
+          .font(.system(size: 9, weight: .heavy, design: .rounded))
+          .tracking(0.6)
+          .foregroundColor(.white.opacity(0.62))
+      }
+
+      HStack(alignment: .top, spacing: 8) {
+        RoundedRectangle(cornerRadius: 2, style: .continuous)
+          .fill(Color(red: 0.30, green: 0.66, blue: 1.0))
+          .frame(width: 3)
+        Text(mantra)
+          .font(.system(size: 13, weight: .semibold, design: .serif))
+          .foregroundColor(.white.opacity(0.95))
+          .lineSpacing(2)
+          .lineLimit(4)
+      }
+      Spacer(minLength: 0)
+    }
+    .padding(.vertical, 2)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
   }
 }
 
@@ -1163,7 +1295,7 @@ private func showsMemoAction(for state: GlanceDashboardAttributes.ContentState) 
     return selectedContentSection(for: state) == "memo" && state.showMemosOnLockScreen
   case "ddayMemo":
     return true
-  case "ddayTodo", "imageDday":
+  case "ddayTodo", "imageDday", "focusProgress", "weeklyRoutine":
     return false
   default:
     return state.showMemosOnLockScreen
@@ -1174,7 +1306,7 @@ private func showsTodoAction(for state: GlanceDashboardAttributes.ContentState) 
   switch state.lockScreenLayout ?? "calendarItems" {
   case "memoTodo", "calendarItems", "dateMemo", "dateTodo", "imageMemo", "imageTodo":
     return selectedContentSection(for: state) == "todo" && state.showTodosOnLockScreen
-  case "ddayTodo":
+  case "ddayTodo", "focusProgress", "dailyMantra", "weeklyRoutine":
     return true
   case "ddayMemo", "imageDday":
     return false
@@ -1195,7 +1327,7 @@ private func selectedContentSection(for state: GlanceDashboardAttributes.Content
 
 private func usesInlineActions(for state: GlanceDashboardAttributes.ContentState) -> Bool {
   switch state.lockScreenLayout ?? "calendarItems" {
-  case "memoTodo", "dateMemo", "dateTodo", "ddayMemo", "ddayTodo":
+  case "memoTodo", "dateMemo", "dateTodo", "ddayMemo", "ddayTodo", "focusProgress", "dailyMantra", "weeklyRoutine":
     return true
   default:
     return false

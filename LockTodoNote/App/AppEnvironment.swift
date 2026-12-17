@@ -263,11 +263,26 @@ final class AppEnvironment: ObservableObject {
         #endif
     }
 
-    func completeOnboarding() {
+    func completeOnboarding(skipped: Bool = false) {
         appGroup.defaults?.set(true, forKey: FlutterPreferenceKeys.hasCompletedOnboarding)
         needsOnboarding = false
         dashboard.publish()
         Task { await ensureLiveActivityStarted(reason: "onboarding_complete") }
+        guard !skipped,
+              !purchases.hasProFeatures,
+              triggers.claimOnboardingPaywall()
+        else { return }
+        // Hold off App Open Ads during the brief cover-dismiss transition into the onboarding paywall.
+        ads.setPaywallActive(true)
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            guard let self else { return }
+            guard !self.purchases.hasProFeatures, self.paywallRequest == nil else {
+                self.ads.setPaywallActive(self.paywallRequest != nil || self.isProInfoPresented)
+                return
+            }
+            self.requestPaywall(source: "onboarding_complete")
+        }
     }
 
     private let triggers = MonetizationTriggers()
@@ -797,6 +812,9 @@ final class AppEnvironment: ObservableObject {
         let resolved = draft.template.resolvedTemplate(
             for: settingsStore.settings.selectedContentSection
         )
+        guard purchases.canUse(template: resolved) else {
+            return .failed(reason: "template_locked")
+        }
         if let imageData = draft.imageData {
             do {
                 let imageStore = LockScreenImageStore(store: appGroup)

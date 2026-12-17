@@ -14,6 +14,7 @@ struct TemplatePickerView: View {
     @EnvironmentObject private var ads: AdService
     @Environment(\.palette) private var palette
 
+    @State private var pickerToken = UUID()
     @State private var infoTemplate: LockScreenTemplate?
     @State private var pendingPaywallDraft: ProPreviewDraft?
 
@@ -40,7 +41,11 @@ struct TemplatePickerView: View {
         .toolbar(.visible, for: .navigationBar)
         .onAppear {
             ads.preloadInterstitialForHighIntentIfNeeded(forceImminentTrigger: true)
+            if LockScreenTemplate.userFacingCases.contains(where: { purchases.canWatchRewardedAd(for: $0) }) {
+                ads.preloadRewardedAdIfNeeded(screenToken: pickerToken)
+            }
         }
+        .onDisappear { ads.screenDidDisappear(screenToken: pickerToken) }
         .sheet(item: $infoTemplate, onDismiss: {
             if let draft = pendingPaywallDraft {
                 pendingPaywallDraft = nil
@@ -78,7 +83,7 @@ struct TemplatePickerView: View {
     }
 }
 
-/// Unified 5-state status label for every Lock Screen template:
+/// Unified status label for every Lock Screen template:
 /// - Default free (`calendarItems`)
 /// - Pro active (Paid Pro, StoreKit free trial, legacy Starter Trial, legacy global Ad Pass)
 /// - Per-template Ad Pass active (`이용 중 · ... 남음`)
@@ -86,6 +91,7 @@ struct TemplatePickerView: View {
 /// - Locked / never unlocked (`광고 보고 이용하기`)
 enum TemplateAccessStatus {
     case freeDefault
+    case proOnly
     case proActive
     case adPassActive(remaining: TimeInterval)
     case adPassExpired
@@ -99,7 +105,8 @@ enum TemplateAccessStatus {
     ) -> TemplateAccessStatus {
         let canonical = template.adPassKey
         if !canonical.supportsRewardedAdUnlock {
-            return .freeDefault
+            guard let feature = canonical.proFeature else { return .freeDefault }
+            return purchases.canUse(feature) ? .proActive : .proOnly
         }
         if purchases.hasProFeatures {
             return .proActive
@@ -116,6 +123,8 @@ enum TemplateAccessStatus {
 
     var badgeText: String {
         switch self {
+        case .proOnly:
+            return bilingualString(korean: "Pro 전용", english: "Pro only")
         case .freeDefault:
             return appString(localized: "template.status.free", defaultValue: "Free")
         case .proActive:
@@ -136,7 +145,7 @@ enum TemplateAccessStatus {
     var isAccentHighlighted: Bool {
         switch self {
         case .proActive, .adPassActive: true
-        case .freeDefault, .adPassExpired, .watchAdToUnlock: false
+        case .freeDefault, .proOnly, .adPassExpired, .watchAdToUnlock: false
         }
     }
 }
@@ -228,6 +237,7 @@ struct ProTemplateInfoSheet: View {
     @State private var previewImageData: Data?
     @State private var didLogPreview = false
     @State private var didInteract = false
+    @State private var checkedSamples: Set<String> = ["walk"]
     @State private var photoError: String?
     @State private var screenToken = UUID()
     @State private var isShowingPhotoPicker = false
@@ -253,7 +263,8 @@ struct ProTemplateInfoSheet: View {
                         } else {
                             DashboardPreviewCard(
                                 snapshot: previewSnapshot,
-                                previewImageData: previewImageData
+                                previewImageData: previewImageData,
+                                onRoutinePreviewTap: toggleSample
                             )
                             .onAppear {
                                 guard !didLogPreview else { return }
@@ -325,10 +336,16 @@ struct ProTemplateInfoSheet: View {
 
                             VStack(spacing: 3) {
                                 Text(bilingualString(korean: "미리보기입니다.", english: "This is a preview."))
-                                Text(appString(
-                                    localized: "template.previewApplyNotice",
-                                    defaultValue: "Unlock with Pro or a 24-hour ad pass to apply this card to your Lock Screen."
-                                ))
+                                if template == .weeklyRoutine {
+                                    Text(bilingualString(korean: "예시를 눌러 체크해 보세요. 실제 기록은 바뀌지 않아요.", english: "Tap a sample to check it off. Your real tasks stay unchanged."))
+                                } else if !template.supportsRewardedAdUnlock {
+                                    Text(bilingualString(korean: "Pro 전용 템플릿", english: "Pro only"))
+                                } else {
+                                    Text(appString(
+                                        localized: "template.previewApplyNotice",
+                                        defaultValue: "Unlock with Pro or a 24-hour ad pass to apply this card to your Lock Screen."
+                                    ))
+                                }
                             }
                             .font(.caption.weight(.semibold))
                             .multilineTextAlignment(.center)
@@ -445,9 +462,26 @@ struct ProTemplateInfoSheet: View {
         }
     }
 
+    private func toggleSample(_ id: String) {
+        if !checkedSamples.insert(id).inserted { checkedSamples.remove(id) }
+        trackInteraction()
+    }
+
     private var previewSnapshot: DashboardSnapshot {
         var snapshot = dashboard.currentSnapshot()
         snapshot.lockScreenLayout = template.rawValue
+        if template == .weeklyRoutine {
+            let samples = [
+                ("walk", bilingualString(korean: "산책 20분", english: "Walk 20 min"), 0b111011),
+                ("read", bilingualString(korean: "독서 10쪽", english: "Read 10 pages"), 0b101101),
+                ("study", bilingualString(korean: "영단어 5개", english: "Learn 5 words"), 0b110110)
+            ]
+            snapshot = DashboardSnapshot(
+                selectedDate: Date(), localeCode: appLocale().identifier,
+                todoItems: samples.map { DashboardTodoItem(id: $0.0, text: $0.1, isDone: checkedSamples.contains($0.0), routineHistory: $0.2) },
+                doneCount: checkedSamples.count, totalCount: samples.count, lockScreenLayout: template.rawValue
+            )
+        }
         if template == .ddayMemo {
             snapshot.selectedDate = previewDate
             snapshot.selectedDateText = appDateString(previewDate)
@@ -533,6 +567,21 @@ extension LockScreenTemplate: @retroactive Identifiable {
             ""
         case .photoQuickActions:
             PhotoQuickActionsCopy.templateDescription
+        case .weeklyRoutine:
+            bilingualString(
+                korean: "산책, 독서, 공부를 며칠이나 이어 갔는지 잠금화면에서 확인하세요. 반복 할 일 최대 3개의 일주일 기록을 한눈에 볼 수 있어요.",
+                english: "See how often you walked, read or studied over seven days. Track up to three repeating tasks on your Lock Screen."
+            )
+        case .focusProgress:
+            bilingualString(
+                korean: "오늘 할 일 달성률을 원형 진행률 링으로 보며 잠금화면에서 하나씩 완료하세요.",
+                english: "Watch your daily progress ring fill up as you check off today's top tasks right on the Lock Screen."
+            )
+        case .dailyMantra:
+            bilingualString(
+                korean: "오늘의 한 줄 다짐·목표 문장을 큰 글씨로 띄우고 핵심 실천을 바로 체크하세요.",
+                english: "Keep your daily mantra or goal front and center beside today's key actions."
+            )
         }
     }
 
@@ -546,6 +595,12 @@ extension LockScreenTemplate: @retroactive Identifiable {
             appString(localized: "template.useMemoTodo", defaultValue: "Use Memo + Todo card")
         case .photoQuickActions:
             bilingualString(korean: "포토 퀵 액션 계속 쓰기", english: "Keep using Photo Quick Actions")
+        case .weeklyRoutine:
+            bilingualString(korean: "Pro로 내 루틴 시작하기", english: "Start my routines with Pro")
+        case .focusProgress:
+            bilingualString(korean: "집중 진행률 링 카드 쓰기", english: "Use Focus Ring card")
+        case .dailyMantra:
+            bilingualString(korean: "오늘의 다짐 카드 쓰기", english: "Use Daily Mantra card")
         case .calendarItems, .dateMemo, .dateTodo:
             appString(localized: "template.usePro", defaultValue: "Use this card")
         }

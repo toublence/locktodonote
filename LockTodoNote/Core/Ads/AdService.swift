@@ -153,7 +153,9 @@ final class AdService: NSObject, ObservableObject {
         let entryPoint: String
         let screenToken: UUID
         let startedAt: Date
-        var isCancelled: Bool = false
+        var deadline = ContinuousClock.now + AdPolicy.rewardedMaxWait
+        var retries = 0
+        var isResolvingPresentation = false
     }
 
     private struct RewardedPresentationSession {
@@ -162,9 +164,9 @@ final class AdService: NSObject, ObservableObject {
         let adRequestId: String
         let entryPoint: String
         let adapterName: String?
-        var didRecordImpression: Bool = false
-        var didEarnReward: Bool = false
-        var didGrantPass: Bool = false
+        let watch: WatchRequest
+        weak var ad: RewardedAd?
+        var gate = RewardedPassGate()
         var grantResult: (isRenewal: Bool, expiresAt: Date, restoredPreferences: Bool)?
         var didDismiss: Bool = false
         var dismissedAt: Date?
@@ -297,6 +299,9 @@ final class AdService: NSObject, ObservableObject {
                 cancelRewardedAd(reason: "became_ad_free")
             }
         } else if !canWatchRewardedAd {
+            if activeWatchRequest != nil {
+                cancelRewardedAd(reason: "reward_no_longer_eligible")
+            }
             // User now holds an active legacy global 24h Ad Pass: stop preloading rewarded ads,
             // while keeping App Open, Interstitial, and Banner eligibility intact.
             discardRewardedAd()
@@ -447,6 +452,7 @@ final class AdService: NSObject, ObservableObject {
     }
 
     @objc private func appDidBecomeActive() {
+        presentLoadedRewardedAdIfRequested()
         evaluateForegroundAppOpenIfPending()
         // Once the app has settled into active interactive state (not waiting inside
         // a bounded launch/return cover), never show a late App Open Ad over content.
@@ -814,9 +820,11 @@ final class AdService: NSObject, ObservableObject {
         isAppOpenInProgress = false
         isFullScreenAdPresenting = presentedRewardedAd != nil || presentedInterstitialAd != nil
 
-        let now = Date()
-        lastFullScreenAdDismissedAt = now
-        frequencyStore.recordFullScreenAdDismissed(at: now)
+        if !unexpectedCleanup || recordedImpression {
+            let now = Date()
+            lastFullScreenAdDismissedAt = now
+            frequencyStore.recordFullScreenAdDismissed(at: now)
+        }
         isContentAlreadyInteractive = true
         if !unexpectedCleanup {
             analytics.appOpenAdDismissed(requestId: requestId, impressionRecorded: recordedImpression)
@@ -864,7 +872,20 @@ final class AdService: NSObject, ObservableObject {
             lastFullScreenAdDismissedAt: effectiveLastFullScreenDismissedAt,
             now: now
         )
-        guard InterstitialPreloadPolicyEvaluator.evaluate(input) == .preload else {
+        let decision = InterstitialPreloadPolicyEvaluator.evaluate(input)
+        guard decision == .preload else {
+            if decision == .skip(reason: "cooldown_active"),
+               let last = input.lastFullScreenAdDismissedAt, usableInterstitialAd == nil {
+                let delay = AdPolicy.fullScreenAdCooldown - AdPolicy.interstitialPreloadCooldownLeadWindow
+                    - now.timeIntervalSince(last)
+                interstitialRetryTask?.cancel()
+                interstitialRetryTask = Task { [weak self] in
+                    do { try await Task.sleep(for: .seconds(max(0.1, delay))) } catch { return }
+                    guard !Task.isCancelled, let self else { return }
+                    self.interstitialRetryTask = nil
+                    self.preloadInterstitialForHighIntentIfNeeded(forceImminentTrigger: forceImminentTrigger)
+                }
+            }
             return
         }
         lastInterstitialPreloadWasImminent = forceImminentTrigger
@@ -1000,7 +1021,13 @@ final class AdService: NSObject, ObservableObject {
         if deferForSheetDismissal {
             Task { [weak self] in
                 try? await Task.sleep(for: .milliseconds(350))
-                self?.evaluateAndPresentInterstitial(
+                guard let self else { return }
+                if self.usableInterstitialAd != nil,
+                   case .unavailable(let reason) = await TopViewControllerResolver.resolveForPresentation(maxWait: 0.45) {
+                    self.analytics.interstitialAdSkipped(entryPoint: trigger.rawValue, reason: reason)
+                    return
+                }
+                self.evaluateAndPresentInterstitial(
                     trigger: trigger,
                     hadFirstProtectedAction: true,
                     saveCount: saveCount
@@ -1060,7 +1087,7 @@ final class AdService: NSObject, ObservableObject {
         if isFullScreenAdPresenting || presentedAppOpenAd != nil || presentedRewardedAd != nil || presentedInterstitialAd != nil {
             return "fullscreen_ad_in_progress"
         }
-        if activeWatchRequest != nil || rewardedState == .loading || rewardedUIState.isVisible {
+        if activeWatchRequest != nil || rewardedUIState.isVisible {
             return "rewarded_ad_active"
         }
         if isStoreKitActive { return "storekit_active" }
@@ -1085,7 +1112,6 @@ final class AdService: NSObject, ObservableObject {
         #endif
         let requestId = interstitialLoadedRequestId ?? UUID().uuidString
         let adapter = interstitialLoadedAdapter
-        discardInterstitialAd()
 
         guard !isFullScreenAdPresenting,
               presentedAppOpenAd == nil,
@@ -1111,9 +1137,9 @@ final class AdService: NSObject, ObservableObject {
                 errorDomain: nil,
                 reason: "no_presentable_vc"
             )
-            preloadInterstitialForHighIntentIfNeeded(forceImminentTrigger: entryPoint != InterstitialTrigger.contentSaved.rawValue)
             return false
         }
+        discardInterstitialAd()
         do {
             try ad.canPresent(from: presenter)
         } catch {
@@ -1173,9 +1199,11 @@ final class AdService: NSObject, ObservableObject {
         presentedInterstitialRecordedImpression = false
         isFullScreenAdPresenting = presentedAppOpenAd != nil || presentedRewardedAd != nil
 
-        let now = Date()
-        lastFullScreenAdDismissedAt = now
-        frequencyStore.recordFullScreenAdDismissed(at: now)
+        if !unexpectedCleanup || recordedImpression {
+            let now = Date()
+            lastFullScreenAdDismissedAt = now
+            frequencyStore.recordFullScreenAdDismissed(at: now)
+        }
         if !unexpectedCleanup {
             analytics.interstitialAdDismissed(
                 entryPoint: entryPoint,
@@ -1220,6 +1248,9 @@ final class AdService: NSObject, ObservableObject {
     func preloadRewardedAdIfNeeded(screenToken: UUID? = nil) {
         if let screenToken {
             activeRewardedSurfaceTokens.insert(screenToken)
+            if canPreloadRewardedAd && !isReady {
+                Task { [weak self] in await self?.prepareIfNeeded() }
+            }
         }
         #if DEBUG
         let skip: String? = !AdPolicy.isEnabled ? "disabled" : !entitlementResolved ? "unresolved"
@@ -1229,6 +1260,7 @@ final class AdService: NSObject, ObservableObject {
         qaPreloadSkip = skip ?? "requested"
         #endif
         guard canPreloadRewardedAd,
+              activeWatchRequest == nil,
               isReady,
               rewardedState != .loading,
               rewardedState != .presenting,
@@ -1280,8 +1312,8 @@ final class AdService: NSObject, ObservableObject {
 
         guard canWatchRewardedAd, !hasAdFreeAccess else { return }
 
-        let requestId = UUID().uuidString
         let preloaded = usableRewardedAd
+        let requestId = rewardedLoadedRequestId ?? inFlightRewardedRequestId ?? UUID().uuidString
         rewardedLoadFailures = 0
         rewardedRetryTask?.cancel()
         rewardedRetryTask = nil
@@ -1309,20 +1341,20 @@ final class AdService: NSObject, ObservableObject {
         if let preloaded {
             let loadedReqId = rewardedLoadedRequestId ?? requestId
             let adapter = rewardedLoadedAdapter
+            activeWatchRequest?.isResolvingPresentation = true
             discardRewardedAd()
             Task { [weak self] in
                 await self?.presentRewardedAd(
                     preloaded,
                     adRequestId: loadedReqId,
                     adapterName: adapter,
-                    watch: watch,
-                    allowReloadFallback: true
+                    watch: watch
                 )
             }
             return
         }
 
-        // On-demand path: show non-modal loading UI and enforce a 10-second timeout.
+        // On-demand path shares one deadline across all attempts.
         beginOnDemandRewardedLoad(for: watch)
     }
 
@@ -1383,15 +1415,47 @@ final class AdService: NSObject, ObservableObject {
         }
     }
 
+    // Keep the original opt-in and template, but retire the previous attempt so
+    // delayed SDK callbacks cannot affect a retry or a later tap.
+    private func retryWatchIfNeeded(_ watch: WatchRequest, reason: String) -> Bool {
+        guard activeWatchRequest?.id == watch.id, canPreloadRewardedAd,
+              let delay = AdPolicy.rewardedWatchRetryDelay(
+                reason: reason, retries: watch.retries, remaining: ContinuousClock.now.duration(to: watch.deadline)
+              )
+        else { return false }
+
+        let retry = WatchRequest(
+            id: UUID(), targetTemplate: watch.targetTemplate, adRequestId: UUID().uuidString,
+            entryPoint: watch.entryPoint, screenToken: watch.screenToken,
+            startedAt: watch.startedAt, deadline: watch.deadline, retries: watch.retries + 1
+        )
+        activeWatchRequest = retry
+        rewardedUIState = .loading(entryPoint: retry.entryPoint)
+        rewardedTimeoutTask?.cancel()
+        rewardedTimeoutTask = Task { [weak self] in
+            do { try await Task.sleep(for: delay) } catch { return }
+            guard !Task.isCancelled, let self, self.activeWatchRequest?.id == retry.id else { return }
+            self.rewardedTimeoutTask = nil
+            guard self.canPreloadRewardedAd, UIApplication.shared.applicationState != .background else {
+                self.cancelRewardedAd(reason: "retry_ineligible")
+                return
+            }
+            self.beginOnDemandRewardedLoad(for: retry)
+        }
+        return true
+    }
+
     private func beginOnDemandRewardedLoad(for watch: WatchRequest) {
-        guard activeWatchRequest?.id == watch.id else { return }
+        guard activeWatchRequest?.id == watch.id, !expireWatchIfNeeded(watch) else { return }
         rewardedUIState = .loading(entryPoint: watch.entryPoint)
         startRewardedTimeout(for: watch)
 
         Task { [weak self] in
             guard let self else { return }
             await self.ensureSDKReadyForUserRequest(timeout: AdPolicy.sdkReadinessTimeout)
-            guard self.activeWatchRequest?.id == watch.id else { return }
+            guard self.activeWatchRequest?.id == watch.id,
+                  self.activeWatchRequest?.isResolvingPresentation == false,
+                  !self.expireWatchIfNeeded(watch) else { return }
 
             guard AdPolicy.isEnabled else {
                 self.failActiveWatchRequest(
@@ -1423,18 +1487,8 @@ final class AdService: NSObject, ObservableObject {
                 return
             }
 
-            // If an ad finished preloading while waiting on SDK readiness, show it immediately.
-            if let readyAd = self.usableRewardedAd {
-                let loadedReqId = self.rewardedLoadedRequestId ?? watch.adRequestId
-                let adapter = self.rewardedLoadedAdapter
-                self.discardRewardedAd()
-                await self.presentRewardedAd(
-                    readyAd,
-                    adRequestId: loadedReqId,
-                    adapterName: adapter,
-                    watch: watch,
-                    allowReloadFallback: false
-                )
+            if self.usableRewardedAd != nil {
+                self.presentLoadedRewardedAdIfRequested()
                 return
             }
 
@@ -1444,7 +1498,7 @@ final class AdService: NSObject, ObservableObject {
             }
 
             self.loadRewardedAd(
-                trigger: "user_request",
+                trigger: watch.retries > 0 ? "user_retry_auto" : "user_request",
                 entryPoint: watch.entryPoint,
                 requestId: watch.adRequestId
             )
@@ -1454,24 +1508,28 @@ final class AdService: NSObject, ObservableObject {
     private func startRewardedTimeout(for watch: WatchRequest) {
         rewardedTimeoutTask?.cancel()
         rewardedTimeoutTask = Task { [weak self] in
-            do {
-                try await Task.sleep(for: .seconds(AdPolicy.rewardedMaxWait))
-            } catch {
-                return
-            }
-            guard !Task.isCancelled, let self else { return }
-            guard let current = self.activeWatchRequest, current.id == watch.id else { return }
-            let waitMs = Int(Date().timeIntervalSince(current.startedAt) * 1000)
-            self.activeWatchRequest = nil
-            self.rewardedTimeoutTask = nil
-            self.rewardedUIState = .failed(entryPoint: current.entryPoint, reason: "timeout")
-            self.analytics.rewardedAdTimeout(
-                entryPoint: current.entryPoint,
-                requestId: current.adRequestId,
-                waitDurationMs: waitMs
-            )
-            self.recordDebugRewarded("rewarded_ad_timeout")
+            do { try await Task.sleep(until: watch.deadline, clock: .continuous) } catch { return }
+            _ = self?.expireWatchIfNeeded(watch)
         }
+    }
+
+    private func expireWatchIfNeeded(_ watch: WatchRequest) -> Bool {
+        guard activeWatchRequest?.id == watch.id, ContinuousClock.now >= watch.deadline else { return false }
+        activeWatchRequest = nil
+        rewardedTimeoutTask?.cancel()
+        rewardedTimeoutTask = nil
+        if rewardedState == .loading {
+            inFlightRewardedRequestId = nil
+            rewardedState = .failed
+        }
+        rewardedUIState = .failed(entryPoint: watch.entryPoint, reason: "timeout")
+        analytics.rewardedAdTimeout(
+            entryPoint: watch.entryPoint,
+            requestId: watch.adRequestId,
+            waitDurationMs: Int(Date().timeIntervalSince(watch.startedAt) * 1000)
+        )
+        recordDebugRewarded("rewarded_ad_timeout")
+        return true
     }
 
     private func loadRewardedAd(trigger: String, entryPoint: String, requestId: String) {
@@ -1535,6 +1593,7 @@ final class AdService: NSObject, ObservableObject {
         entryPoint: String,
         startedAt: Date
     ) {
+        guard inFlightRewardedRequestId == requestId else { return }
         inFlightRewardedRequestId = nil
         rewardedLoadFailures = 0
         let durationMs = Int(Date().timeIntervalSince(startedAt) * 1000)
@@ -1561,19 +1620,24 @@ final class AdService: NSObject, ObservableObject {
         rewardedLoadedAdapter = adapter
         rewardedState = .ready
 
-        // If the user's watch request is STILL active and valid, present immediately!
-        if let watch = activeWatchRequest,
-           !watch.isCancelled,
+        presentLoadedRewardedAdIfRequested()
+    }
+
+    private func presentLoadedRewardedAdIfRequested() {
+        if let ad = usableRewardedAd, let requestId = rewardedLoadedRequestId,
+           let watch = activeWatchRequest,
+           !watch.isResolvingPresentation,
            UIApplication.shared.applicationState == .active,
            !isFullScreenAdPresenting {
+            let adapter = rewardedLoadedAdapter
+            activeWatchRequest?.isResolvingPresentation = true
             discardRewardedAd()
             Task { [weak self] in
                 await self?.presentRewardedAd(
                     ad,
                     adRequestId: requestId,
                     adapterName: adapter,
-                    watch: watch,
-                    allowReloadFallback: false
+                    watch: watch
                 )
             }
         }
@@ -1585,6 +1649,7 @@ final class AdService: NSObject, ObservableObject {
         entryPoint: String,
         startedAt: Date
     ) {
+        guard inFlightRewardedRequestId == requestId else { return }
         inFlightRewardedRequestId = nil
         rewardedState = .failed
         rewardedLoadFailures += 1
@@ -1606,6 +1671,7 @@ final class AdService: NSObject, ObservableObject {
         lastDiagnosticMessage = "Rewarded load failed (\(reason)): \(nsError.localizedDescription)"
 
         if let watch = activeWatchRequest {
+            if retryWatchIfNeeded(watch, reason: reason) { return }
             rewardedTimeoutTask?.cancel()
             rewardedTimeoutTask = nil
             activeWatchRequest = nil
@@ -1656,8 +1722,7 @@ final class AdService: NSObject, ObservableObject {
         _ ad: RewardedAd,
         adRequestId: String,
         adapterName: String?,
-        watch: WatchRequest,
-        allowReloadFallback: Bool
+        watch: WatchRequest
     ) async {
         #if DEBUG
         if AdPolicy.qaPresentationBlocked {
@@ -1669,9 +1734,7 @@ final class AdService: NSObject, ObservableObject {
         let resolution = await TopViewControllerResolver.resolveForPresentation(maxWait: 0.8)
 
         // Verify user did not cancel, navigate away, or background during VC resolution.
-        guard activeWatchRequest?.id == watch.id, !watch.isCancelled else {
-            return
-        }
+        guard activeWatchRequest?.id == watch.id, !expireWatchIfNeeded(watch) else { return }
         guard !isFullScreenAdPresenting, presentedAppOpenAd == nil, presentedRewardedAd == nil, presentedInterstitialAd == nil else {
             failPresentation(watch: watch, adRequestId: adRequestId, errorCode: nil, errorDomain: nil, reason: "fullscreen_ad_in_progress")
             return
@@ -1698,10 +1761,7 @@ final class AdService: NSObject, ObservableObject {
                 reason: "can_present_failed"
             )
             recordDebugRewarded("rewarded_ad_show_failed:\(nsError.code)")
-            // If a preloaded object became invalid/expired, seamlessly try a fresh on-demand load once.
-            if allowReloadFallback {
-                beginOnDemandRewardedLoad(for: watch)
-            } else {
+            if !retryWatchIfNeeded(watch, reason: "can_present_failed") {
                 failPresentation(
                     watch: watch,
                     adRequestId: adRequestId,
@@ -1726,7 +1786,9 @@ final class AdService: NSObject, ObservableObject {
             targetTemplate: watch.targetTemplate,
             adRequestId: adRequestId,
             entryPoint: watch.entryPoint,
-            adapterName: adapterName
+            adapterName: adapterName,
+            watch: watch,
+            ad: ad
         )
         activeRewardedSession = session
         presentedRewardedAd = ad
@@ -1805,19 +1867,18 @@ final class AdService: NSObject, ObservableObject {
     ) {
         // Handle both normal order (reward before dismiss) and reversed order (dismiss before reward).
         var session: RewardedPresentationSession
-        var wasAlreadyDismissed = false
+        pruneOldDismissedSessions()
         if let active = activeRewardedSession, active.sessionToken == sessionToken {
             session = active
         } else if let dismissed = recentlyDismissedSessions[sessionToken] {
             session = dismissed
-            wasAlreadyDismissed = true
         } else {
             return
         }
 
         // Strict duplicate callback guard.
-        guard !session.didEarnReward else { return }
-        session.didEarnReward = true
+        guard !session.gate.didEarnReward else { return }
+        session.gate.recordReward()
 
         analytics.rewardedAdEarned(
             entryPoint: session.entryPoint,
@@ -1827,15 +1888,18 @@ final class AdService: NSObject, ObservableObject {
         )
         recordDebugRewarded("rewarded_ad_earned")
 
-        // Immediately grant and persist the per-template pass so even force-quit before
-        // ad dismissal preserves the user's earned reward.
-        if !session.didGrantPass,
-           let granted = onRewardEarned?(session.targetTemplate, sessionToken, session.entryPoint, session.adRequestId) {
-            session.didGrantPass = true
-            session.grantResult = granted
-        }
+        updateRewardedSession(session)
+    }
 
-        if wasAlreadyDismissed {
+    private func updateRewardedSession(_ updated: RewardedPresentationSession) {
+        var session = updated
+        let sessionToken = session.sessionToken
+        if session.gate.consume() {
+            session.grantResult = onRewardEarned?(
+                session.targetTemplate, sessionToken, session.entryPoint, session.adRequestId
+            )
+        }
+        if session.didDismiss {
             recentlyDismissedSessions[sessionToken] = session
             if let granted = session.grantResult {
                 adPassGrantNotification = AdPassGrantNotification(
@@ -2173,15 +2237,18 @@ final class AdService: NSObject, ObservableObject {
 
 extension AdService: FullScreenContentDelegate {
     func adDidRecordImpression(_ ad: FullScreenPresentingAd) {
-        if ad === presentedRewardedAd, var session = activeRewardedSession {
-            session.didRecordImpression = true
-            activeRewardedSession = session
+        pruneOldDismissedSessions()
+        if var session = (ad === presentedRewardedAd ? activeRewardedSession :
+            recentlyDismissedSessions.values.first(where: { $0.ad === ad })) {
+            guard !session.gate.didRecordImpression else { return }
+            session.gate.recordImpression()
             analytics.rewardedAdImpression(
                 entryPoint: session.entryPoint,
                 requestId: session.adRequestId,
                 adapterName: session.adapterName
             )
             recordDebugRewarded("rewarded_ad_impression")
+            updateRewardedSession(session)
         } else if ad === presentedAppOpenAd {
             presentedAppOpenRecordedImpression = true
             let count = frequencyStore.incrementAppOpenImpressionCount()
@@ -2220,6 +2287,13 @@ extension AdService: FullScreenContentDelegate {
                 reason: Self.classifyAdError(nsError)
             )
             recordDebugRewarded("rewarded_ad_show_failed:\(nsError.code)")
+            if let session, !session.gate.didRecordImpression, !session.gate.didEarnReward,
+               activeRewardedSurfaceTokens.contains(session.watch.screenToken),
+               UIApplication.shared.applicationState == .active {
+                activeWatchRequest = session.watch
+                if retryWatchIfNeeded(session.watch, reason: "presentation_failed") { return }
+                activeWatchRequest = nil
+            }
             rewardedUIState = .failed(entryPoint: entryPoint, reason: Self.classifyAdError(nsError))
         } else if ad === presentedAppOpenAd {
             let reqId = presentedAppOpenRequestId ?? "unknown"
@@ -2260,8 +2334,8 @@ extension AdService: FullScreenContentDelegate {
                 analytics.rewardedAdDismissed(
                     entryPoint: finishedSession.entryPoint,
                     requestId: finishedSession.adRequestId,
-                    earnedReward: finishedSession.didEarnReward,
-                    impressionRecorded: finishedSession.didRecordImpression
+                    earnedReward: finishedSession.gate.didEarnReward,
+                    impressionRecorded: finishedSession.gate.didRecordImpression
                 )
             }
 
@@ -2272,7 +2346,7 @@ extension AdService: FullScreenContentDelegate {
             rewardedState = .idle
             recordDebugRewarded("rewarded_ad_dismissed")
 
-            if let finishedSession, finishedSession.didEarnReward, let granted = finishedSession.grantResult {
+            if let finishedSession, finishedSession.gate.didEarnReward, let granted = finishedSession.grantResult {
                 adPassGrantNotification = AdPassGrantNotification(
                     template: finishedSession.targetTemplate,
                     entryPoint: finishedSession.entryPoint,

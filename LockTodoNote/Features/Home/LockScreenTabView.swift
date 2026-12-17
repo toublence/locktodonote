@@ -133,6 +133,9 @@ struct LockScreenTabView: View {
             }
             .environment(\.palette, palette)
         }
+        .onChange(of: template) { selected in
+            if selected == .weeklyRoutine { setCaptureMode(.todo) }
+        }
         .onChange(of: photoItem) { item in
             guard let item else { return }
             ads.setPhotoPickerActive(true)
@@ -158,7 +161,7 @@ struct LockScreenTabView: View {
         }
         .onAppear {
             guard !hasInitializedCaptureMode else { return }
-            captureMode = settingsStore.settings.selectedContentSection == .memo ? .memo : .todo
+            captureMode = template == .weeklyRoutine || settingsStore.settings.selectedContentSection == .todo ? .todo : .memo
             hasInitializedCaptureMode = true
         }
         .alert(
@@ -308,7 +311,7 @@ struct LockScreenTabView: View {
             templateControl
             templateStatusLine
 
-            DashboardPreviewCard(snapshot: dashboard.currentSnapshot())
+            DashboardPreviewCard(snapshot: dashboard.currentSnapshot(), onRoutinePreviewTap: toggleRoutine)
                 .onAppear {
                     let snapshot = dashboard.currentSnapshot()
                     analytics.lockscreenPreviewSeen(
@@ -344,8 +347,20 @@ struct LockScreenTabView: View {
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
+    private func toggleRoutine(_ id: String) {
+        for card in cardStore.cards where card.type == .checklist {
+            guard let item = card.checklistItems.first(where: {
+                $0.hasRecurrence && "\(card.id):\($0.id)" == id
+            }) else { continue }
+            if !cardStore.setItemDone(cardId: card.id, itemId: item.id, isDone: !item.isDone) {
+                reportSaveFailure(operation: "update_todo")
+            }
+            return
+        }
+    }
+
     private var templateControl: some View {
-        HStack(spacing: 6) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 56), spacing: 6)], spacing: 6) {
             ForEach(LockScreenTemplate.userFacingCases, id: \.self) { option in
                 compactTemplateButton(option)
             }
@@ -430,6 +445,9 @@ struct LockScreenTabView: View {
     private func selectTemplate(_ template: LockScreenTemplate) {
         guard !isTemplateLocked(template) else {
             analytics.proTemplateTapped(template.rawValue)
+            if purchases.canWatchRewardedAd(for: template) {
+                ads.preloadRewardedAdIfNeeded()
+            }
             infoTemplate = template.resolvedTemplate(for: captureMode == .memo ? .memo : .todo)
             return
         }
@@ -440,7 +458,7 @@ struct LockScreenTabView: View {
         settingsStore.settings.selectedContentSection = section
         settingsStore.settings.template = resolved
         if !resolved.supportsTodoAndMemo {
-            setCaptureMode(.memo)
+            setCaptureMode(resolved.isTodoOnly ? .todo : .memo)
         }
         analytics.templateChanged(resolved.rawValue)
         dashboard.publish()
@@ -562,6 +580,14 @@ struct LockScreenTabView: View {
             }
 
             if captureMode == .todo {
+                if template == .weeklyRoutine {
+                    Text(bilingualString(
+                        korean: "반복을 설정한 할 일이 7일 루틴에 최대 3개까지 표시돼요.",
+                        english: "Set a task to repeat to show it in 7-Day Routines. Up to three appear."
+                    ))
+                    .font(.caption)
+                    .foregroundStyle(palette.textSecondary)
+                }
                 SmartQuickAddPreview(todos: smartCaptureTodos, isEnabled: $smartCaptureEnabled, showsToggle: false)
                 if captureAdvancedRepeat == nil {
                     HStack(spacing: 10) {
@@ -610,15 +636,15 @@ struct LockScreenTabView: View {
     @ViewBuilder
     private var captureItems: some View {
         if captureMode == .todo {
-            if pendingTodoItems.isEmpty && completedTodoItems.isEmpty {
+            if todoItems.isEmpty {
                 Text(appString(localized: "home.noTodos", defaultValue: "No todos for today"))
                     .font(.subheadline)
                     .foregroundStyle(palette.textTertiary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 18)
             } else {
-                ForEach(pendingTodoItems, id: \.compositeId) { entry in
-                    TodoRowView(entry: entry) { isDone in
+                ForEach(inlineTodoItems, id: \.compositeId) { entry in
+                    TodoRowView(entry: entry, isRoutine: template == .weeklyRoutine && entry.item.hasRecurrence) { isDone in
                         let saved = cardStore.setItemDone(
                             cardId: entry.card.id,
                             itemId: entry.item.id,
@@ -627,7 +653,7 @@ struct LockScreenTabView: View {
                         if saved, isDone {
                             analytics.todoCompleted(
                                 taskCount: todoItems.count,
-                                remainingCount: max(0, pendingTodoItems.count - 1),
+                                remainingCount: todoItems.filter { !$0.item.isDone }.count,
                                 templateId: template.rawValue
                             )
                         }
@@ -693,8 +719,13 @@ struct LockScreenTabView: View {
         }
     }
 
-    private var pendingTodoItems: [TodoEntry] { todoItems.filter { !$0.item.isDone } }
-    private var completedTodoItems: [TodoEntry] { todoItems.filter(\.item.isDone) }
+    private var inlineTodoItems: [TodoEntry] {
+        todoItems.filter { !$0.item.isDone || (template == .weeklyRoutine && $0.item.hasRecurrence) }
+    }
+
+    private var completedTodoItems: [TodoEntry] {
+        todoItems.filter { $0.item.isDone && !(template == .weeklyRoutine && $0.item.hasRecurrence) }
+    }
 
     private var memoCards: [Card] {
         cardStore.memoCards(on: today)
@@ -1231,6 +1262,7 @@ private struct DdaySummaryCard: View {
 
 private struct TodoRowView: View {
     let entry: TodoEntry
+    var isRoutine = false
     let onToggle: (Bool) -> Void
     let onEdit: () -> Void
     let onDelete: () -> Void
@@ -1243,12 +1275,14 @@ private struct TodoRowView: View {
                 onToggle(!entry.item.isDone)
             } label: {
                 HStack(spacing: 12) {
-                    Image(systemName: entry.item.isDone ? "checkmark.circle.fill" : "circle")
+                    Image(systemName: isRoutine
+                          ? (entry.item.isDone ? "checkmark.square.fill" : "square")
+                          : (entry.item.isDone ? "checkmark.circle.fill" : "circle"))
                         .foregroundStyle(entry.item.isDone ? palette.success : palette.textTertiary)
                         .imageScale(.large)
                     Text(entry.item.displayText())
                         .foregroundStyle(entry.item.isDone ? palette.textTertiary : palette.textPrimary)
-                        .strikethrough(entry.item.isDone)
+                        .strikethrough(entry.item.isDone && !isRoutine)
                         .multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
                     if entry.item.hasRecurrence {
@@ -1346,17 +1380,20 @@ extension LockScreenTemplate {
         .calendarItems,
         // Right after the free default: the template most people will want.
         .photoQuickActions,
+        .weeklyRoutine,
         .memoTodo,
         .dateTodo,
         .imageTodo,
         .ddayMemo,
+        .focusProgress,
+        .dailyMantra,
     ]
 
     var supportsTodoAndMemo: Bool {
         switch self {
         // Photo Quick Actions keeps the capture box as it was (todo or memo).
-        case .calendarItems, .memoTodo, .dateMemo, .dateTodo, .imageMemo, .imageTodo, .photoQuickActions: true
-        case .ddayMemo: false
+        case .calendarItems, .memoTodo, .dateMemo, .dateTodo, .imageMemo, .imageTodo, .photoQuickActions, .dailyMantra: true
+        case .ddayMemo, .focusProgress, .weeklyRoutine: false
         }
     }
 
@@ -1390,6 +1427,12 @@ extension LockScreenTemplate {
             appString(localized: "template.imageContent", defaultValue: "Image + Todo · Memo")
         case .ddayMemo: appString(localized: "template.ddayMemo", defaultValue: "D-Day + Memo")
         case .photoQuickActions: PhotoQuickActionsCopy.templateName
+        case .weeklyRoutine:
+            bilingualString(korean: "7일 루틴", english: "7-Day Routines")
+        case .focusProgress:
+            bilingualString(korean: "집중 진행률 링 + 할 일", english: "Focus Ring + Top Tasks")
+        case .dailyMantra:
+            bilingualString(korean: "오늘의 한 줄 다짐", english: "Daily Mantra + Goals")
         }
     }
 
@@ -1401,6 +1444,9 @@ extension LockScreenTemplate {
         case .imageMemo, .imageTodo: "photo"
         case .ddayMemo: "calendar.badge.clock"
         case .photoQuickActions: "person.crop.circle.badge.checkmark"
+        case .weeklyRoutine: "calendar.badge.checkmark"
+        case .focusProgress: "target"
+        case .dailyMantra: "quote.opening"
         }
     }
 
@@ -1418,6 +1464,12 @@ extension LockScreenTemplate {
             appString(localized: "template.short.dday", defaultValue: "D-Day")
         case .photoQuickActions:
             PhotoQuickActionsCopy.shortName
+        case .weeklyRoutine:
+            bilingualString(korean: "7일 루틴", english: "Routines")
+        case .focusProgress:
+            bilingualString(korean: "집중 링", english: "Focus")
+        case .dailyMantra:
+            bilingualString(korean: "다짐", english: "Mantra")
         }
     }
 }

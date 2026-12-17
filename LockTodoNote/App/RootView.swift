@@ -160,8 +160,8 @@ struct RootView: View {
                 // interaction, not an opportunity for an automatic review prompt.
             }
             .fullScreenCover(isPresented: $environment.needsOnboarding) {
-                OnboardingView {
-                    environment.completeOnboarding()
+                OnboardingView { skipped in
+                    environment.completeOnboarding(skipped: skipped)
                 }
                     .environment(\.palette, palette)
             }

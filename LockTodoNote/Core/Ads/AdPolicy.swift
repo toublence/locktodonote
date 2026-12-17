@@ -81,8 +81,24 @@ enum AdPolicy {
     static let interstitialLifetime: TimeInterval = 55 * 60
     /// Google invalidates a loaded Rewarded Ad after 1 hour; use a 55-minute safety margin.
     static let rewardedLifetime: TimeInterval = 55 * 60
-    /// Maximum time the Rewarded Ad loading overlay waits before timing out cleanly.
-    static let rewardedMaxWait: TimeInterval = 10
+    /// One budget for SDK readiness, loads, backoff and presentation per tap.
+    static let rewardedMaxWait: Duration = .seconds(15)
+    static let rewardedMaxRetries = 3
+
+    static func rewardedWatchRetryDelay(reason: String, retries: Int, remaining: Duration) -> Duration? {
+        guard (0..<rewardedMaxRetries).contains(retries) else { return nil }
+        let delay: Duration
+        switch reason {
+        case "no_fill": delay = .seconds(3 + retries)
+        case "network_error", "sdk_network_error", "server_error", "sdk_timeout":
+            delay = .seconds(1 << retries)
+        case "can_present_failed", "presentation_failed": delay = .milliseconds(300)
+        default: return nil
+        }
+        // Leave time for the next auction. Never reset the deadline on retry.
+        return remaining >= delay + .seconds(1) ? delay : nil
+    }
+
     /// Retry spacing and cap when a rewarded preload is attempted while the app reads as background.
     static let deferredPreloadDelay: TimeInterval = 2
     static let deferredPreloadMaxAttempts = 5

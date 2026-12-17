@@ -159,6 +159,7 @@ public struct Entitlement: Equatable, Sendable {
 
     /// True if a specific Lock Screen template is currently unlocked for use.
     public func canUse(template: LockScreenTemplate) -> Bool {
+        if template == .weeklyRoutine { return canUse(.weeklyRoutineTemplate) }
         if template == .calendarItems {
             return true
         }
@@ -222,7 +223,8 @@ public struct Entitlement: Equatable, Sendable {
         case .photoQuickActionsTemplate, .photoQuickMultipleButtons, .photoQuickTimerMode,
              .photoQuickDailyGoal, .photoQuickReminder, .photoQuickHeader:
             return unlockedTemplates[.photoQuickActions] != nil
-        case .themes, .unlimitedShortcuts, .cardCustomization, .displayStyle,
+        case .focusProgressTemplate, .dailyMantraTemplate, .weeklyRoutineTemplate,
+             .themes, .unlimitedShortcuts, .cardCustomization, .displayStyle,
              .smartLockScreen, .appleReminders, .advancedRepeat, .multipleLayoutProfiles:
             return false
         }

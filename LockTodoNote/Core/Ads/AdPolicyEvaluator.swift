@@ -1,6 +1,22 @@
 import Foundation
 import LockTodoNoteShared
 
+/// One gate per presented ad. Neither dismissal nor either callback alone is proof.
+struct RewardedPassGate {
+    private(set) var didRecordImpression = false
+    private(set) var didEarnReward = false
+    private var consumed = false
+
+    mutating func recordImpression() { didRecordImpression = true }
+    mutating func recordReward() { didEarnReward = true }
+
+    mutating func consume() -> Bool {
+        guard didRecordImpression, didEarnReward, !consumed else { return false }
+        consumed = true
+        return true
+    }
+}
+
 /// Explicit state machine for Rewarded Ad loading and presentation.
 enum RewardedAdState: String, Equatable, Sendable {
     case idle

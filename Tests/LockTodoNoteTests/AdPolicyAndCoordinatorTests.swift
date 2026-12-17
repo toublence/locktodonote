@@ -6,6 +6,39 @@ import UIKit
 @testable import LockTodoNote
 @testable import LockTodoNoteShared
 
+@Suite("Rewarded template pass")
+struct RewardedPassGateTests {
+    @Test func autoRetryIsBoundedAndSkipsConfigurationErrors() {
+        for reason in ["no_fill", "network_error", "sdk_network_error", "server_error", "sdk_timeout",
+                       "can_present_failed", "presentation_failed"] {
+            var remaining = AdPolicy.rewardedMaxWait
+            for retries in 0..<3 {
+                let delay = AdPolicy.rewardedWatchRetryDelay(reason: reason, retries: retries, remaining: remaining)
+                #expect(delay != nil)
+                remaining -= delay ?? .zero
+            }
+            #expect(AdPolicy.rewardedWatchRetryDelay(reason: reason, retries: 3, remaining: .seconds(15)) == nil)
+            #expect(AdPolicy.rewardedWatchRetryDelay(reason: reason, retries: 0, remaining: .seconds(1)) == nil)
+        }
+        for reason in ["invalid_request", "consent_cannot_request_ads"] {
+            #expect(AdPolicy.rewardedWatchRetryDelay(reason: reason, retries: 0, remaining: .seconds(15)) == nil)
+        }
+    }
+
+    @Test(arguments: [true, false])
+    func requiresBothCallbacksOnce(rewardFirst: Bool) {
+        var gate = RewardedPassGate()
+        #expect(!gate.consume())
+        if rewardFirst { gate.recordReward() } else { gate.recordImpression() }
+        #expect(!gate.consume())
+        if rewardFirst { gate.recordImpression() } else { gate.recordReward() }
+        #expect(gate.consume())
+        gate.recordReward()
+        gate.recordImpression()
+        #expect(!gate.consume())
+    }
+}
+
 @Suite("App Open Ad retention policy evaluator")
 struct AppOpenAdPolicyEvaluatorTests {
     private func eligibleContext(now: Date = Date(timeIntervalSince1970: 1_800_500_000)) -> AppOpenAdPolicyInput {

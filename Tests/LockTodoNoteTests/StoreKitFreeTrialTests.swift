@@ -255,5 +255,49 @@ struct StoreKitFreeTrialTests {
         #expect(relaunched.hasPaidEntitlement)
         #expect(relaunched.hasAdFreeAccess)
     }
+
+    @Test func onboardingPaywallTriggerClaimsOncePerInstall() {
+        let suiteName = "test.onboarding.paywall.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let triggers = MonetizationTriggers(defaults: defaults)
+        #expect(triggers.claimOnboardingPaywall() == true, "First onboarding completion should claim the Day 0 paywall")
+        #expect(triggers.claimOnboardingPaywall() == false, "Second call must not re-trigger the onboarding paywall")
+        #expect(triggers.claimFirstLockScreenSuccess() == true, "Onboarding paywall claim must stay independent from first success trigger")
+    }
+
+    @Test func focusProgressTemplateIsPaidProExclusive() {
+        let exclusiveTemplates: [(LockScreenTemplate, ProFeature)] = [
+            (.focusProgress, .focusProgressTemplate),
+            (.dailyMantra, .dailyMantraTemplate),
+            (.weeklyRoutine, .weeklyRoutineTemplate),
+        ]
+
+        let paidPro = Entitlement(
+            isPro: true,
+            productId: ProductIdentifiers.yearlyCorrected,
+            purchasedAt: Date(),
+            expirationDate: Date().addingTimeInterval(86400 * 30),
+            source: "storekit"
+        )
+
+        for (template, feature) in exclusiveTemplates {
+            #expect(template.requiresPro == true)
+            #expect(template.supportsRewardedAdUnlock == false)
+            #expect(template.proFeature == feature)
+
+            let adPassOnly = Entitlement(
+                isPro: false,
+                productId: nil,
+                purchasedAt: nil,
+                expirationDate: nil,
+                source: "ad_pass",
+                unlockedTemplates: [template: Date().addingTimeInterval(3600)]
+            )
+            #expect(adPassOnly.canUse(feature) == false, "\(template.rawValue) must not be unlocked by rewarded ad pass")
+            #expect(paidPro.canUse(feature) == true, "Paid Pro must unlock \(template.rawValue)")
+        }
+    }
 }
 #endif

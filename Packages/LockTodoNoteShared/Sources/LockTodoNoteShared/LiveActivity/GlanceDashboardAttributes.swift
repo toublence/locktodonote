@@ -180,21 +180,24 @@ public struct GlanceTodoState: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var text: String
     public var isDone: Bool
+    public var routineHistory: Int?
 
-    public init(id: String, text: String, isDone: Bool = false) {
+    public init(id: String, text: String, isDone: Bool = false, routineHistory: Int? = nil) {
         self.id = id
         self.text = text
         self.isDone = isDone
+        self.routineHistory = routineHistory
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, text, isDone
+        case id, text, isDone, routineHistory
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(String.self, forKey: .id)
         text = try container.decode(String.self, forKey: .text)
+        routineHistory = try container.decodeIfPresent(Int.self, forKey: .routineHistory)
         // Activities encoded before this field existed decode as unfinished.
         isDone = try container.decodeIfPresent(Bool.self, forKey: .isDone) ?? false
     }
@@ -239,7 +242,7 @@ extension DashboardActivityState {
             },
             memoCount: snapshot.memoCount,
             todoItems: snapshot.todoItems.map {
-                GlanceTodoState(id: $0.id, text: $0.text, isDone: $0.isDone)
+                GlanceTodoState(id: $0.id, text: $0.text, isDone: $0.isDone, routineHistory: $0.routineHistory)
             },
             doneCount: snapshot.doneCount,
             totalCount: snapshot.totalCount,
@@ -284,7 +287,7 @@ extension DashboardActivityState {
         copy.ddayText = Self.trimOptional(copy.ddayText, limit: 60)
         copy.ddayMemo = Self.trimOptional(copy.ddayMemo, limit: 160)
         copy.todoItems = Array(copy.todoItems.prefix(6)).map {
-            GlanceTodoState(id: String($0.id.prefix(64)), text: Self.trim($0.text, limit: 80), isDone: $0.isDone)
+            GlanceTodoState(id: $0.routineHistory == nil ? String($0.id.prefix(64)) : $0.id, text: Self.trim($0.text, limit: 80), isDone: $0.isDone, routineHistory: $0.routineHistory)
         }
         copy.memoItems = Array(copy.memoItems.prefix(4)).map {
             GlanceMemoState(
@@ -304,7 +307,7 @@ extension DashboardActivityState {
             GlanceMemoState(id: $0.id, title: Self.trim($0.title, limit: 40), bodyPreview: Self.trimOptional($0.bodyPreview, limit: 60))
         }
         copy.todoItems = Array(copy.todoItems.prefix(5)).map {
-            GlanceTodoState(id: $0.id, text: Self.trim($0.text, limit: 50), isDone: $0.isDone)
+            GlanceTodoState(id: $0.id, text: Self.trim($0.text, limit: 50), isDone: $0.isDone, routineHistory: $0.routineHistory)
         }
         if copy.encodedByteCount() <= maxBytes { return copy }
 
@@ -313,7 +316,7 @@ extension DashboardActivityState {
         }
         copy.itemDateIds = Array(copy.itemDateIds.prefix(14))
         copy.todoItems = Array(copy.todoItems.prefix(3)).map {
-            GlanceTodoState(id: $0.id, text: Self.trim($0.text, limit: 36), isDone: $0.isDone)
+            GlanceTodoState(id: $0.id, text: Self.trim($0.text, limit: 36), isDone: $0.isDone, routineHistory: $0.routineHistory)
         }
         if copy.encodedByteCount() <= maxBytes { return copy }
 

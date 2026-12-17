@@ -60,6 +60,48 @@ struct DashboardComposerTests {
         )
     }
 
+    @Test func weeklyRoutineTracksSeriesAcrossMonthBoundaryAndProtectsHistory() throws {
+        let now = day("2026-09-02")
+        func occurrence(_ id: String, series: String, done: Bool) -> ChecklistItem {
+            ChecklistItem(id: id, text: "Read", isDone: done, recurrence: .daily, recurrenceId: series)
+        }
+        let cards = [
+            todoCard(id: "old", day: "2026-08-26", items: [occurrence("0", series: "b", done: true)]),
+            todoCard(id: "first", day: "2026-08-27", items: [occurrence("1", series: "a", done: true)]),
+            todoCard(id: "last", day: "2026-09-01", items: [occurrence("2", series: "a", done: true)]),
+            todoCard(id: "today", day: "2026-09-02", items: [
+                ChecklistItem(id: "once", text: "One-off"),
+                occurrence("3", series: "a", done: false), occurrence("4", series: "b", done: true),
+                occurrence("5", series: "c", done: false), occurrence("6", series: "d", done: false)
+            ])
+        ]
+        let settings = LockScreenSettings(template: .weeklyRoutine)
+        let snapshot = composer.compose(cards: cards, settings: settings, now: now)
+        #expect(snapshot.todoItems.map(\.id) == ["today:3", "today:4", "today:5"])
+        #expect(snapshot.totalCount == 4)
+        #expect(snapshot.doneCount == 1)
+        let saved = DashboardSnapshot(dictionary: snapshot.dictionary(isPro: true))
+        let activity = DashboardActivityState(snapshot: saved)
+        let decoded = try JSONDecoder().decode(DashboardActivityState.self, from: JSONEncoder().encode(activity))
+        #expect(decoded.todoItems.map(\.routineHistory) == [33, 0, 0])
+        #expect(decoded.todoItems[1].isDone)
+        #expect(snapshot.showCompletedTodosOnLockScreen)
+        var updated = cards
+        updated[3].checklistItems[1].isDone = true
+        let checked = composer.compose(cards: updated, settings: settings, now: now)
+        #expect(checked.todoItems.map(\.id) == snapshot.todoItems.map(\.id))
+        #expect(checked.todoItems[0].isDone)
+        #expect(checked.todoItems[0].routineHistory == 33)
+        let ordinary = composer.compose(cards: updated, settings: LockScreenSettings(), now: now)
+        #expect(!ordinary.todoItems.contains { $0.isDone })
+        for mode in [PrivacyMode.hidden, .countOnly, .titleOnly] {
+            let restricted = composer.compose(cards: cards, settings: settings, privacyMode: mode, now: now)
+            #expect(restricted.todoItems.isEmpty)
+        }
+        #expect(!LockScreenTemplate.weeklyRoutine.supportsRewardedAdUnlock)
+        #expect(!Entitlement.none.canUse(template: .weeklyRoutine))
+    }
+
     // MARK: - Selection
 
     @Test func showsOnlyTheSelectedDaysItems() {

@@ -9,6 +9,7 @@ struct DashboardPreviewCard: View {
     let snapshot: DashboardSnapshot
     var height: CGFloat = 152
     var previewImageData: Data? = nil
+    var onRoutinePreviewTap: ((String) -> Void)? = nil
 
     @EnvironmentObject private var environment: AppEnvironment
     @EnvironmentObject private var purchases: PurchaseService
@@ -51,6 +52,27 @@ struct DashboardPreviewCard: View {
                     state: PhotoQuickActionStore(store: environment.appGroup)
                         .activityState(hasProFeatures: purchases.canUsePhotoQuickActionsPro)
                 )
+            case .weeklyRoutine:
+                WeeklyRoutineBoard(state: DashboardActivityState(snapshot: snapshot)) { item, row in
+                    if let onRoutinePreviewTap {
+                        Button { onRoutinePreviewTap(item.id) } label: { row }
+                            .buttonStyle(.plain)
+                    } else {
+                        row
+                    }
+                }
+            case .focusProgress:
+                split(leadingRatio: 0.36) {
+                    PreviewFocusRing(snapshot: snapshot)
+                } trailing: {
+                    PreviewItems(snapshot: snapshot, mode: .todo)
+                }
+            case .dailyMantra:
+                split(leadingRatio: 0.45) {
+                    PreviewDailyMantra(snapshot: snapshot)
+                } trailing: {
+                    PreviewItems(snapshot: snapshot, mode: .todo)
+                }
             }
         }
         .foregroundStyle(.white)
@@ -103,6 +125,130 @@ struct DashboardPreviewCard: View {
 private enum PreviewContentMode: Equatable {
     case todo
     case memo
+}
+
+private struct PreviewFocusRing: View {
+    let snapshot: DashboardSnapshot
+    @Environment(\.palette) private var palette
+
+    private var total: Int {
+        let count = max(snapshot.totalCount, snapshot.todoItems.count)
+        return count == 0 ? 3 : count
+    }
+
+    private var done: Int {
+        if snapshot.totalCount == 0 && snapshot.todoItems.isEmpty {
+            return 2
+        }
+        return min(max(snapshot.doneCount, snapshot.todoItems.filter(\.isDone).count), total)
+    }
+
+    private var remaining: Int { max(total - done, 0) }
+    private var allDone: Bool { total > 0 && done >= total }
+
+    private var progress: Double {
+        guard total > 0 else { return 0 }
+        return min(max(Double(done) / Double(total), 0), 1)
+    }
+
+    private var percent: Int {
+        Int((progress * 100).rounded())
+    }
+
+    private var ringGradient: LinearGradient {
+        allDone
+            ? LinearGradient(colors: [Color.mint, Color.green], startPoint: .topLeading, endPoint: .bottomTrailing)
+            : LinearGradient(colors: [palette.accent, palette.accent.opacity(0.65)], startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+
+    var body: some View {
+        VStack(spacing: 7) {
+            ZStack {
+                Circle()
+                    .fill(Color.white.opacity(0.05))
+                Circle()
+                    .stroke(Color.white.opacity(0.14), lineWidth: 8)
+                Circle()
+                    .trim(from: 0, to: progress)
+                    .stroke(ringGradient, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                VStack(spacing: 1) {
+                    Text("\(percent)%")
+                        .font(.system(size: 17, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.white)
+                        .monospacedDigit()
+                    Text("\(done)/\(total)")
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.68))
+                        .monospacedDigit()
+                }
+            }
+            .frame(width: 74, height: 74)
+
+            Text(
+                allDone
+                    ? bilingualString(korean: "✓ 오늘 완료", english: "✓ All done")
+                    : bilingualString(korean: "\(remaining)개 남음", english: "\(remaining) left")
+            )
+            .font(.system(size: 10, weight: .bold, design: .rounded))
+            .foregroundStyle(allDone ? Color.green : .white.opacity(0.75))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(
+                (allDone ? Color.green.opacity(0.18) : Color.white.opacity(0.10)),
+                in: Capsule()
+            )
+            .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+    }
+}
+
+private struct PreviewDailyMantra: View {
+    let snapshot: DashboardSnapshot
+    @Environment(\.palette) private var palette
+
+    private var mantraText: String {
+        let candidates = [snapshot.memoText, snapshot.memoItems.first?.bodyPreview, snapshot.memoItems.first?.title]
+        for candidate in candidates {
+            if let text = candidate?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
+                return text
+            }
+        }
+        return bilingualString(
+            korean: "오늘의 작은 실천이 내일을 만든다.",
+            english: "Small daily steps build extraordinary results."
+        )
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 5) {
+                Image(systemName: "quote.opening")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(palette.accent)
+                Text(bilingualString(korean: "오늘의 다짐", english: "DAILY MANTRA"))
+                    .font(.system(size: 9, weight: .heavy, design: .rounded))
+                    .tracking(0.6)
+                    .foregroundStyle(.white.opacity(0.62))
+            }
+
+            HStack(alignment: .top, spacing: 8) {
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    .fill(palette.accent)
+                    .frame(width: 3)
+                Text(mantraText)
+                    .font(.system(size: 13.5, weight: .semibold, design: .serif))
+                    .foregroundStyle(.white.opacity(0.95))
+                    .lineSpacing(2.5)
+                    .lineLimit(4)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 2)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
 }
 
 private struct PreviewCalendar: View {

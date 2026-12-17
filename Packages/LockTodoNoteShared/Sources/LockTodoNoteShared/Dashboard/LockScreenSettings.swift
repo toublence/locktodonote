@@ -75,8 +75,8 @@ public struct LockScreenSettings: Codable, Hashable, Sendable {
     public func resolveShortcutTarget() -> ShortcutInsertPriority {
         switch template {
         case .dateMemo, .imageMemo, .ddayMemo: .memo
-        case .dateTodo, .imageTodo, .photoQuickActions: .todo
-        case .calendarItems, .memoTodo: shortcutInsertPriority
+        case .dateTodo, .imageTodo, .photoQuickActions, .focusProgress, .weeklyRoutine: .todo
+        case .calendarItems, .memoTodo, .dailyMantra: shortcutInsertPriority
         }
     }
 
@@ -95,9 +95,9 @@ public struct LockScreenSettings: Codable, Hashable, Sendable {
     public func selectsNewMemoForDisplay(allowedMemoIDs: [String]? = nil) -> Bool {
         guard showMemos, allowedMemoIDs == nil else { return false }
         switch template {
-        case .memoTodo, .dateMemo, .imageMemo: return true
+        case .memoTodo, .dateMemo, .imageMemo, .dailyMantra: return true
         case .calendarItems: return selectedContentSection == .memo
-        case .dateTodo, .imageTodo, .ddayMemo, .photoQuickActions: return false
+        case .dateTodo, .imageTodo, .ddayMemo, .photoQuickActions, .focusProgress, .weeklyRoutine: return false
         }
     }
 

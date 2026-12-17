@@ -66,6 +66,11 @@ public enum LockScreenTemplate: String, Codable, Hashable, Sendable, CaseIterabl
     case ddayMemo
     /// Circular photo buttons that complete a todo or run a timer.
     case photoQuickActions
+    /// Paid Pro focus dashboard: daily circular progress ring + top tasks.
+    case focusProgress
+    /// Paid Pro editorial daily mantra/quote + action checklist.
+    case dailyMantra
+    case weeklyRoutine
 
     public static let `default` = LockScreenTemplate.calendarItems
 
@@ -83,15 +88,20 @@ public enum LockScreenTemplate: String, Codable, Hashable, Sendable, CaseIterabl
 
     public var usesTodo: Bool {
         switch self {
-        case .calendarItems, .memoTodo, .dateTodo, .imageTodo, .photoQuickActions: true
-        case .dateMemo, .imageMemo, .ddayMemo: false
+        case .calendarItems, .memoTodo, .dateTodo, .imageTodo, .photoQuickActions,
+             .focusProgress, .dailyMantra, .weeklyRoutine:
+            true
+        case .dateMemo, .imageMemo, .ddayMemo:
+            false
         }
     }
 
     public var usesMemo: Bool {
         switch self {
-        case .calendarItems, .memoTodo, .dateMemo, .imageMemo: true
-        case .dateTodo, .imageTodo, .ddayMemo, .photoQuickActions: false
+        case .calendarItems, .memoTodo, .dateMemo, .imageMemo, .dailyMantra:
+            true
+        case .dateTodo, .imageTodo, .ddayMemo, .photoQuickActions, .focusProgress, .weeklyRoutine:
+            false
         }
     }
 
@@ -104,7 +114,7 @@ public enum LockScreenTemplate: String, Codable, Hashable, Sendable, CaseIterabl
     }
 
     public var isTodoOnly: Bool {
-        self == .dateTodo || self == .imageTodo
+        self == .dateTodo || self == .imageTodo || self == .focusProgress || self == .weeklyRoutine
     }
 
     public var isMemoOnly: Bool {
@@ -112,7 +122,7 @@ public enum LockScreenTemplate: String, Codable, Hashable, Sendable, CaseIterabl
     }
 
     public var isMixed: Bool {
-        self == .calendarItems || self == .memoTodo
+        self == .calendarItems || self == .memoTodo || self == .dailyMantra
     }
 
     public var requiresPro: Bool {
@@ -127,6 +137,9 @@ public enum LockScreenTemplate: String, Codable, Hashable, Sendable, CaseIterabl
         case .imageTodo: .imageTodoTemplate
         case .ddayMemo: .ddayMemoTemplate
         case .photoQuickActions: .photoQuickActionsTemplate
+        case .focusProgress: .focusProgressTemplate
+        case .dailyMantra: .dailyMantraTemplate
+        case .weeklyRoutine: .weeklyRoutineTemplate
         case .calendarItems: nil
         }
     }
@@ -145,8 +158,10 @@ public enum LockScreenTemplate: String, Codable, Hashable, Sendable, CaseIterabl
     /// via a per-template Rewarded Ad Pass.
     public var supportsRewardedAdUnlock: Bool {
         switch self {
-        case .calendarItems: false
-        case .photoQuickActions, .memoTodo, .dateMemo, .dateTodo, .imageMemo, .imageTodo, .ddayMemo: true
+        case .calendarItems, .focusProgress, .dailyMantra, .weeklyRoutine:
+            false
+        case .photoQuickActions, .memoTodo, .dateMemo, .dateTodo, .imageMemo, .imageTodo, .ddayMemo:
+            true
         }
     }
 }
@@ -169,6 +184,9 @@ public enum ProFeature: String, Hashable, Sendable, CaseIterable {
     case imageTodoTemplate
     case ddayMemoTemplate
     case photoQuickActionsTemplate
+    case focusProgressTemplate
+    case dailyMantraTemplate
+    case weeklyRoutineTemplate
     case photoQuickMultipleButtons
     case photoQuickTimerMode
     case photoQuickDailyGoal
@@ -189,7 +207,8 @@ public enum ProFeature: String, Hashable, Sendable, CaseIterable {
         case .memoTodoTemplate, .dateTemplate, .imageMemoTemplate, .imageTodoTemplate, .ddayMemoTemplate,
              .photoQuickActionsTemplate:
             true
-        case .photoQuickMultipleButtons, .photoQuickTimerMode, .photoQuickDailyGoal,
+        case .focusProgressTemplate, .dailyMantraTemplate, .weeklyRoutineTemplate,
+             .photoQuickMultipleButtons, .photoQuickTimerMode, .photoQuickDailyGoal,
              .photoQuickReminder, .photoQuickHeader, .themes, .unlimitedShortcuts,
              .cardCustomization, .displayStyle, .smartLockScreen, .appleReminders,
              .advancedRepeat, .multipleLayoutProfiles:
